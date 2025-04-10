@@ -17,7 +17,7 @@ public class CommandHandler {
         }
 
         gradleManager.addDependency(pkg, latestVersion);
-        gradleManager.buildProject();
+        gradleManager.refreshDependencies();
     }
 
     public void update(String pkg) {
@@ -33,7 +33,7 @@ public class CommandHandler {
         }
 
         gradleManager.updateDependency(pkg, latestVersion);
-        gradleManager.buildProject();
+        gradleManager.refreshDependencies();
     }
 
     public void list() {
@@ -47,6 +47,6 @@ public class CommandHandler {
         }
 
         gradleManager.removeDependency(pkg);
-        gradleManager.buildProject();
+        gradleManager.refreshDependencies();
     }
 }

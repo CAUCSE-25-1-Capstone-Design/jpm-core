@@ -117,14 +117,38 @@ public class GradleManager {
         }
     }
 
-    public void buildProject() {
+    public void refreshDependencies() {
         try {
-            ProcessBuilder builder = new ProcessBuilder("gradlew", "build"); // window
-            builder.inheritIO();
+            String gradleCommand;
+            if (System.getProperty("os.name").toLowerCase().contains("win")) {
+                gradleCommand = "gradlew.bat";
+            } else {
+                gradleCommand = "./gradlew";
+            }
+
+            File gradleFile = new File(gradleCommand);
+            if (!gradleFile.exists()) {
+                System.err.println("Gradle wrapper(" + gradleCommand + ") 파일이 없습니다.");
+                return;
+            }
+
+            // --refresh-dependencies만 실행하면 캐시 초기화됨
+            ProcessBuilder builder = new ProcessBuilder(gradleCommand, "build", "--refresh-dependencies");
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD); // 출력 숨김
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);  // 에러도 숨김
+
             Process process = builder.start();
-            process.waitFor();
+            int exitCode = process.waitFor();
+
+            if (exitCode == 0) {
+                System.out.println("의존성 로드 완료");
+            } else {
+                System.err.println("의존성 로드 실패 (코드 " + exitCode + ")");
+            }
         } catch (Exception e) {
-            System.err.println("빌드 실행 오류: " + e.getMessage());
+            System.err.println("의존성 로드 실행 오류: " + e.getMessage());
         }
     }
+
+
 }
