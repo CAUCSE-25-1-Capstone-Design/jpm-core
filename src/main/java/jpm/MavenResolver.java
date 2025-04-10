@@ -14,17 +14,22 @@ public class MavenResolver {
             String group = parts[0];
             String artifact = parts[1];
 
-            // 쿼리 전체를 먼저 조립한 후, 인코딩
+            // 전체 쿼리 문자열을 먼저 만들고 인코딩
             String queryRaw = String.format("g:\"%s\" AND a:\"%s\"", group, artifact);
-            String queryEncoded = URLEncoder.encode(queryRaw, StandardCharsets.UTF_8);
+            String encodedQuery = URLEncoder.encode(queryRaw, StandardCharsets.UTF_8.toString());
 
-            String url = "https://search.maven.org/solrsearch/select?q=" + queryEncoded + "&rows=1&wt=json";
+            // URL에 인코딩된 쿼리 붙이기
+            String url = "https://search.maven.org/solrsearch/select?q=" + encodedQuery + "&rows=1&wt=json";
 
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Accept", "application/json");
 
-            BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+            if (conn.getResponseCode() != 200) {
+                throw new IOException("HTTP error code: " + conn.getResponseCode());
+            }
+
+            BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
             StringBuilder json = new StringBuilder();
             String line;
             while ((line = in.readLine()) != null) {

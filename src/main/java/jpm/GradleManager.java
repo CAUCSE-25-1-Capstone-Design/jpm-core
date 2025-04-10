@@ -23,11 +23,11 @@ public class GradleManager {
 
                 newLines.add(line);
                 if (line.trim().equals("dependencies {")) {
+                    newLines.add("    implementation '" + pkg + ":" + version + "'");
                     inDependencies = true;
                 }
 
                 if (inDependencies && line.trim().equals("}")) {
-                    newLines.add("    implementation '" + pkg + ":" + version + "'");
                     inDependencies = false;
                 }
             }
@@ -119,7 +119,7 @@ public class GradleManager {
 
     public void buildProject() {
         try {
-            ProcessBuilder builder = new ProcessBuilder("./gradlew", "build");
+            ProcessBuilder builder = new ProcessBuilder("gradlew", "build"); // window
             builder.inheritIO();
             Process process = builder.start();
             process.waitFor();
