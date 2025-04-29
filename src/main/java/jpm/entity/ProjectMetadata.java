@@ -13,6 +13,7 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
+@ToString
 public class ProjectMetadata {
     // 생각나는 대로 나열해봄
     // todo 파일에 저장하기 (.jpm/config.json 등)
