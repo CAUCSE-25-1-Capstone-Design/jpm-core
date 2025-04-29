@@ -5,7 +5,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 
-public class GradleManager {
+public class GradleManager implements BuildAPIAdapter {
     private static final String GRADLE_FILE = "build.gradle";
 
     public void addDependency(String pkg, String version) {

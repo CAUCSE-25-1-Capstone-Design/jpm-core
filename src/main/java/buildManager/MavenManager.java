@@ -1,110 +1,157 @@
 package buildManager;
 
-import org.w3c.dom.*;
-import javax.xml.parsers.*;
-import javax.xml.transform.*;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
 
-public class MavenManager {
-    private static final String POM_FILE = "pom.xml";
+public class MavenManager implements BuildAPIAdapter {
+    private static final String MAVEN_FILE = "pom.xml";
 
-    public void addDependency(String groupId, String artifactId, String version) {
+    @Override
+    public void addDependency(String pkg, String version) {
         try {
-            Document doc = loadPom();
-            Node dependenciesNode = getOrCreateDependenciesNode(doc);
+            List<String> lines = Files.readAllLines(Paths.get(MAVEN_FILE));
+            boolean alreadyExists = false;
 
-            // 중복 체크
-            if (findDependency(doc, groupId, artifactId) != null) {
-                System.out.println("이미 존재하는 패키지입니다.");
-                return;
+            List<String> newLines = new ArrayList<>();
+            for (String line : lines) {
+                if (line.contains(pkg)) {
+                    alreadyExists = true;
+                    break;
+                }
+
+                newLines.add(line);
+                if (line.trim().equals("<dependencies>")) {
+                    newLines.add("    <dependency>");
+                    newLines.add("        <groupId>" + pkg.split(":")[0] + "</groupId>");
+                    newLines.add("        <artifactId>" + pkg.split(":")[1] + "</artifactId>");
+                    newLines.add("        <version>" + version + "</version>");
+                    newLines.add("    </dependency>");
+                }
             }
 
-            Element dependency = doc.createElement("dependency");
+            if (!alreadyExists) {
+                Files.write(Paths.get(MAVEN_FILE), newLines);
+                System.out.println("패키지가 추가되었습니다: " + pkg + ":" + version);
+            } else {
+                System.out.println("이미 존재하는 패키지입니다.");
+            }
 
-            Element g = doc.createElement("groupId");
-            g.setTextContent(groupId);
-            Element a = doc.createElement("artifactId");
-            a.setTextContent(artifactId);
-            Element v = doc.createElement("version");
-            v.setTextContent(version);
-
-            dependency.appendChild(g);
-            dependency.appendChild(a);
-            dependency.appendChild(v);
-
-            dependenciesNode.appendChild(dependency);
-
-            writePom(doc);
-            System.out.println("패키지가 추가되었습니다: " + groupId + ":" + artifactId + ":" + version);
-        } catch (Exception e) {
+        } catch (IOException e) {
             System.err.println("pom.xml 처리 오류: " + e.getMessage());
         }
     }
 
-    public void updateDependency(String groupId, String artifactId, String version) {
+    @Override
+    public void updateDependency(String pkg, String version) {
         try {
-            Document doc = loadPom();
-            Element dependency = findDependency(doc, groupId, artifactId);
+            List<String> lines = Files.readAllLines(Paths.get(MAVEN_FILE));
+            Pattern pattern = Pattern.compile("<dependency>.*?<groupId>" + Pattern.quote(pkg.split(":")[0]) + "</groupId>.*?<artifactId>" + Pattern.quote(pkg.split(":")[1]) + "</artifactId>.*?</dependency>", Pattern.DOTALL);
 
-            if (dependency != null) {
-                NodeList children = dependency.getChildNodes();
-                for (int i = 0; i < children.getLength(); i++) {
-                    Node node = children.item(i);
-                    if ("version".equals(node.getNodeName())) {
-                        node.setTextContent(version);
-                        break;
-                    }
+            List<String> newLines = new ArrayList<>();
+            boolean found = false;
+
+            for (String line : lines) {
+                Matcher matcher = pattern.matcher(line);
+                if (matcher.find()) {
+                    String newLine = line.replaceAll("(<version>).*?(</version>)", "$1" + version + "$2");
+                    newLines.add(newLine);
+                    found = true;
+                } else {
+                    newLines.add(line);
                 }
-                writePom(doc);
-                System.out.println("패키지가 업데이트되었습니다: " + groupId + ":" + artifactId + ":" + version);
+            }
+
+            if (found) {
+                Files.write(Paths.get(MAVEN_FILE), newLines);
+                System.out.println("패키지가 업데이트되었습니다: " + pkg + ":" + version);
             } else {
                 System.out.println("업데이트할 패키지를 찾을 수 없습니다.");
             }
-        } catch (Exception e) {
+
+        } catch (IOException e) {
             System.err.println("pom.xml 처리 오류: " + e.getMessage());
         }
     }
 
-    public void removeDependency(String groupId, String artifactId) {
+    @Override
+    public void removeDependency(String pkg) {
         try {
-            Document doc = loadPom();
-            Element dependency = findDependency(doc, groupId, artifactId);
+            List<String> lines = Files.readAllLines(Paths.get(MAVEN_FILE));
+            Pattern pattern = Pattern.compile("<dependency>.*?<groupId>" + Pattern.quote(pkg.split(":")[0]) + "</groupId>.*?<artifactId>" + Pattern.quote(pkg.split(":")[1]) + "</artifactId>.*?</dependency>", Pattern.DOTALL);
 
-            if (dependency != null) {
-                dependency.getParentNode().removeChild(dependency);
-                writePom(doc);
-                System.out.println("패키지가 삭제되었습니다: " + groupId + ":" + artifactId);
+            List<String> newLines = new ArrayList<>();
+            boolean removed = false;
+
+            for (String line : lines) {
+                if (pattern.matcher(line).find()) {
+                    removed = true;
+                } else {
+                    newLines.add(line);
+                }
+            }
+
+            if (removed) {
+                Files.write(Paths.get(MAVEN_FILE), newLines);
+                System.out.println("패키지가 삭제되었습니다: " + pkg);
             } else {
                 System.out.println("삭제할 패키지를 찾을 수 없습니다.");
             }
-        } catch (Exception e) {
+
+        } catch (IOException e) {
             System.err.println("pom.xml 처리 오류: " + e.getMessage());
         }
     }
 
+    @Override
     public void listDependencies() {
         try {
-            Document doc = loadPom();
-            NodeList list = doc.getElementsByTagName("dependency");
+            List<String> lines = Files.readAllLines(Paths.get(MAVEN_FILE));
             System.out.println("=== 현재 설정된 패키지 목록 ===");
-            for (int i = 0; i < list.getLength(); i++) {
-                Element dep = (Element) list.item(i);
-                String g = dep.getElementsByTagName("groupId").item(0).getTextContent();
-                String a = dep.getElementsByTagName("artifactId").item(0).getTextContent();
-                String v = dep.getElementsByTagName("version").item(0).getTextContent();
-                System.out.println(" - " + g + ":" + a + ":" + v);
+            for (String line : lines) {
+                if (line.trim().startsWith("<dependency>")) {
+                    String groupId = "";
+                    String artifactId = "";
+                    String version = "";
+                    while (!(line = lines.iterator().next()).trim().equals("</dependency>")) {
+                        if (line.trim().startsWith("<groupId>")) {
+                            groupId = line.trim().replace("<groupId>", "").replace("</groupId>", "");
+                        }
+                        if (line.trim().startsWith("<artifactId>")) {
+                            artifactId = line.trim().replace("<artifactId>", "").replace("</artifactId>", "");
+                        }
+                        if (line.trim().startsWith("<version>")) {
+                            version = line.trim().replace("<version>", "").replace("</version>", "");
+                        }
+                    }
+                    System.out.println(" - " + groupId + ":" + artifactId + ":" + version);
+                }
             }
-        } catch (Exception e) {
+        } catch (IOException e) {
             System.err.println("pom.xml 읽기 오류: " + e.getMessage());
         }
     }
 
+    @Override
     public void refreshDependencies() {
         try {
-            ProcessBuilder builder = new ProcessBuilder("mvn", "clean", "install");
-            builder.inheritIO(); // 출력 보기
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+
+            String mavenCommand = isWindows ? "mvn.cmd" : "mvn";
+            File mavenFile = new File(mavenCommand);
+
+            if (!mavenFile.exists()) {
+                System.out.println("Maven wrapper 파일이 없어 시스템 Maven으로 대체합니다.");
+                mavenCommand = "mvn";
+            }
+
+            ProcessBuilder builder = new ProcessBuilder(mavenCommand, "clean", "install");
+
+            // 콘솔 출력 보기 원할 경우 inheritIO 사용
+            builder.inheritIO(); // 디버깅을 위해 출력 보이게 설정
+
             Process process = builder.start();
             int exitCode = process.waitFor();
 
@@ -116,60 +163,5 @@ public class MavenManager {
         } catch (Exception e) {
             System.err.println("의존성 로드 실행 오류: " + e.getMessage());
         }
-    }
-
-    // === 내부 유틸 ===
-
-    private Document loadPom() throws Exception {
-        File file = new File(POM_FILE);
-        if (!file.exists()) {
-            throw new FileNotFoundException("pom.xml 파일이 존재하지 않습니다.");
-        }
-
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        DocumentBuilder builder = factory.newDocumentBuilder();
-        return builder.parse(file);
-    }
-
-    private void writePom(Document doc) throws Exception {
-        Transformer transformer = TransformerFactory.newInstance().newTransformer();
-        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-        DOMSource source = new DOMSource(doc);
-        StreamResult result = new StreamResult(new File(POM_FILE));
-        transformer.transform(source, result);
-    }
-
-    private Node getOrCreateDependenciesNode(Document doc) {
-        NodeList dependenciesList = doc.getElementsByTagName("dependencies");
-        if (dependenciesList.getLength() > 0) {
-            return dependenciesList.item(0);
-        }
-
-        // <dependencies>가 없는 경우 생성
-        Element project = doc.getDocumentElement();
-        Element dependencies = doc.createElement("dependencies");
-        project.appendChild(dependencies);
-        return dependencies;
-    }
-
-    private Element findDependency(Document doc, String groupId, String artifactId) {
-        NodeList list = doc.getElementsByTagName("dependency");
-        for (int i = 0; i < list.getLength(); i++) {
-            Element dep = (Element) list.item(i);
-            String g = getTagValue(dep, "groupId");
-            String a = getTagValue(dep, "artifactId");
-            if (groupId.equals(g) && artifactId.equals(a)) {
-                return dep;
-            }
-        }
-        return null;
-    }
-
-    private String getTagValue(Element element, String tagName) {
-        NodeList tagList = element.getElementsByTagName(tagName);
-        if (tagList.getLength() > 0) {
-            return tagList.item(0).getTextContent();
-        }
-        return null;
     }
 }
