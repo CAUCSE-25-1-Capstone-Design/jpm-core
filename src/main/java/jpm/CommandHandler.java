@@ -1,5 +1,7 @@
 package jpm;
 
+import buildManager.GradleManager;
+
 public class CommandHandler {
     private final GradleManager gradleManager = new GradleManager();
     private final MavenResolver mavenResolver = new MavenResolver();

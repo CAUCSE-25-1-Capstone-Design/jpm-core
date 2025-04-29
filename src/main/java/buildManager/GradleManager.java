@@ -1,4 +1,4 @@
-package jpm;
+package buildManager;
 
 import java.io.*;
 import java.nio.file.*;
@@ -47,7 +47,7 @@ public class GradleManager {
     public void updateDependency(String pkg, String version) {
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
-            Pattern pattern = Pattern.compile("(['\"])" + Pattern.quote(pkg) + ":(.+?)\\1");
+            Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + "):(.+?)\\1");
 
             List<String> newLines = new ArrayList<>();
             boolean found = false;
@@ -55,7 +55,7 @@ public class GradleManager {
             for (String line : lines) {
                 Matcher matcher = pattern.matcher(line);
                 if (matcher.find()) {
-                    String newLine = line.replaceAll(pkg + ":.+?(['\"])", pkg + ":" + version + "$1");
+                    String newLine = matcher.replaceAll("'" + pkg + ":" + version + "'");
                     newLines.add(newLine);
                     found = true;
                 } else {
@@ -119,23 +119,25 @@ public class GradleManager {
 
     public void refreshDependencies() {
         try {
-            String gradleCommand;
-            if (System.getProperty("os.name").toLowerCase().contains("win")) {
-                gradleCommand = "gradlew.bat";
-            } else {
-                gradleCommand = "./gradlew";
-            }
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
 
+            String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
             File gradleFile = new File(gradleCommand);
+
             if (!gradleFile.exists()) {
-                System.err.println("Gradle wrapper(" + gradleCommand + ") 파일이 없습니다.");
-                return;
+                System.out.println("Gradle wrapper 파일이 없어 시스템 gradle로 대체합니다.");
+                gradleCommand = "gradle";
+            } else if (!isWindows) {
+                // macOS / Linux: gradlew 실행 권한 부여
+                ProcessBuilder chmodBuilder = new ProcessBuilder("chmod", "+x", gradleCommand);
+                chmodBuilder.inheritIO().start().waitFor();
             }
 
-            // --refresh-dependencies만 실행하면 캐시 초기화됨
             ProcessBuilder builder = new ProcessBuilder(gradleCommand, "build", "--refresh-dependencies");
-            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD); // 출력 숨김
-            builder.redirectError(ProcessBuilder.Redirect.DISCARD);  // 에러도 숨김
+
+            // 콘솔 출력 보기 원할 경우 inheritIO 사용
+            builder.inheritIO(); // 디버깅을 위해 출력 보이게 설정
 
             Process process = builder.start();
             int exitCode = process.waitFor();
@@ -149,6 +151,4 @@ public class GradleManager {
             System.err.println("의존성 로드 실행 오류: " + e.getMessage());
         }
     }
-
-
 }
