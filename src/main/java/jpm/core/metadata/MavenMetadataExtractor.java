@@ -1,9 +1,9 @@
 package jpm.core.metadata;
 
-import com.sun.source.util.Plugin;
 import jpm.entity.Dependency;
 import jpm.entity.ProjectMetadata;
 import jpm.enums.BuildToolType;
+import jpm.util.DebugPrinter;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -31,6 +31,7 @@ import java.util.Map;
  */
 public class MavenMetadataExtractor implements MetadataExtractor {
 
+    /** TODO Maven 환경 하에서 테스트 필요 */
     @Override
     public ProjectMetadata extract(Path projectRoot) {
         Path pomFile = projectRoot.resolve("pom.xml");
@@ -108,7 +109,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
             Map<String, String> customSettings = extractCustomSettings(xpath, document);
 
             // 프로젝트 메타데이터 빌드
-            return ProjectMetadata.builder()
+            ProjectMetadata metadata = ProjectMetadata.builder()
                     .buildToolType(BuildToolType.MAVEN)
                     .projectRootPath(projectRoot)
                     .buildFilePath(pomFile)
@@ -122,6 +123,8 @@ public class MavenMetadataExtractor implements MetadataExtractor {
                     .dependencies(dependencies)
                     .customSettings(customSettings)
                     .build();
+            DebugPrinter.debug(metadata.toString());
+            return metadata;
 
         } catch (ParserConfigurationException | SAXException | IOException | XPathExpressionException e) {
             throw new RuntimeException("pom.xml 파싱 중 오류 발생", e);
