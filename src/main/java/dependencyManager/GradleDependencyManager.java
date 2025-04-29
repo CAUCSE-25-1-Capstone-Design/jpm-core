@@ -1,11 +1,11 @@
-package buildManager;
+package dependencyManager;
 
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 
-public class GradleManager implements BuildAPIAdapter {
+public class GradleDependencyManager implements DependencyManagementAPI {
     private static final String GRADLE_FILE = "build.gradle";
 
     public void addDependency(String pkg, String version) {

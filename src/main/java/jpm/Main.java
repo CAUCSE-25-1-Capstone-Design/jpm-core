@@ -1,5 +1,7 @@
 package jpm;
 
+import service.CommandHandler;
+
 public class Main {
     public static void main(String[] args) {
         if (args.length < 1) {
@@ -7,26 +9,8 @@ public class Main {
             return;
         }
 
-        String command = args[0];
-        String packageName = args.length > 1 ? args[1] : null;
-
         CommandHandler handler = new CommandHandler();
+        handler.executeCommand(args);
 
-        switch (command) {
-            case "install":
-                handler.install(packageName);
-                break;
-            case "update":
-                handler.update(packageName);
-                break;
-            case "list":
-                handler.list();
-                break;
-            case "delete":
-                handler.delete(packageName);
-                break;
-            default:
-                System.out.println("알 수 없는 명령어: " + command);
-        }
     }
 }

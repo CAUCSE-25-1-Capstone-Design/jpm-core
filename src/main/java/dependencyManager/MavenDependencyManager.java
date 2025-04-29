@@ -1,11 +1,11 @@
-package buildManager;
+package dependencyManager;
 
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 
-public class MavenManager implements BuildAPIAdapter {
+public class MavenDependencyManager implements DependencyManagementAPI {
     private static final String MAVEN_FILE = "pom.xml";
 
     @Override

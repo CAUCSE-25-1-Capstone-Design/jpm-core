@@ -1,11 +1,11 @@
-package jpm;
+package repository;
 
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.*;
 
-public class MavenResolver {
+public class MavenCentralSearcher {
     public String getLatestVersion(String coordinate) {
         try {
             String[] parts = coordinate.split(":");
