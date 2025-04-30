@@ -7,6 +7,7 @@ version = '1.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
+    maven { url 'https://repo.gradle.org/gradle/libs-releases' }  // Gradle 저장소
 }
 
 dependencies {
@@ -14,6 +15,10 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     compileOnly 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
+
+    implementation 'org.gradle:gradle-tooling-api:8.4'  // Gradle Tooling API (Gradle 메타데이터 추출용)
+    implementation 'org.slf4j:slf4j-api:2.0.9'  // Tooling API의 로깅을 위한 SLF4J
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.9'  // 로깅 구현체
 }
 
 test {
