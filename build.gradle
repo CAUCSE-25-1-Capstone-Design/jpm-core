@@ -16,7 +16,6 @@ dependencies {
     compileOnly 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
-
     implementation 'org.gradle:gradle-tooling-api:8.4'  // Gradle Tooling API (Gradle 메타데이터 추출용)
     implementation 'org.slf4j:slf4j-api:2.0.9'  // Tooling API의 로깅을 위한 SLF4J
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.9'  // 로깅 구현체
