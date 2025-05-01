@@ -3,39 +3,58 @@ package service;
 import dependencyManager.*;
 import jpm.core.BuildApiAdaptor;
 import jpm.core.GradleApiAdaptor;
+import jpm.core.ProjectDetector;
+import jpm.core.metadata.GradleMetadataExtractor;
+import jpm.core.metadata.MavenMetadataExtractor;
+import jpm.core.metadata.MetadataExtractor;
 import jpm.entity.ProjectMetadata;
 import jpm.enums.BuildToolType;
+import jpm.util.DebugPrinter;
 import repository.MavenCentralSearcher;
 
+import java.io.IOException;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.HashMap;
 
 import static java.lang.System.exit;
 
 public class CommandHandler {
-    private final DependencyManagementApi dependencyManager;
-    private final BuildApiAdaptor buildApiAdaptor;
-    private final MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
+    private DependencyManagementApi dependencyManager;
+    private BuildApiAdaptor buildApiAdaptor;
+    private MetadataExtractor metadataExtractor;
+    private MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
+    private MetadataService metadataService = MetadataService.getInstance();
+    private boolean isInitiated = false;
 
     public CommandHandler() {
-        ProjectMetadata projectMetadata = getMetadata();
-
-        this.dependencyManager = resolveDependencyManager(projectMetadata);
-        this.buildApiAdaptor = resolveBuildApiAdaptor(projectMetadata);
+        try {
+            // 메타데이타 로드: 없다면 init 필요
+            metadataService.loadMetadata();
+            isInitiated = true;
+            ProjectMetadata metadata = metadataService.getMetadata();
+            this.metadataExtractor = resolveMetadataExtractor(metadata);
+            this.dependencyManager = resolveDependencyManager(metadata);
+            this.buildApiAdaptor = resolveBuildApiAdaptor(metadata);
+        } catch (IOException e) {
+            // IOException 무시 (메타데이타 로드 실패 -> handleCommand()로 실행 흐름 넘김)
+        } catch (Exception e) {
+            DebugPrinter.print("Unexpected exception: " + e);
+            DebugPrinter.debug(Arrays.toString(e.getStackTrace()));
+        }
     }
 
-    private ProjectMetadata getMetadata() {
-        MetadataService metadataService = MetadataService.getInstance();
+    private MetadataExtractor resolveMetadataExtractor(ProjectMetadata metadata) {
+        return resolveMetadataExtractor(metadata.getBuildToolType());
+    }
 
-        try {
-            metadataService.loadMetadata(Paths.get("").toAbsolutePath());
-        }
-        catch(Exception e) {
-            System.out.println("Metadata file load fail: " + e.getMessage());
-            exit(1);
-        }
-
-        return metadataService.getMetadata();
+    private MetadataExtractor resolveMetadataExtractor(BuildToolType buildToolType) {
+        return switch (buildToolType) {
+            case GRADLE -> new GradleMetadataExtractor();
+            case MAVEN -> new MavenMetadataExtractor();
+            // ANT, IDE_INTELLIJ, IDE_ECLIPSE, UNKNOWN -> not implemented yet
+            default -> throw new IllegalArgumentException("Build tool " + buildToolType + " not implemented yet");
+        };
     }
 
     private DependencyManagementApi resolveDependencyManager(ProjectMetadata projectMetadata) {
@@ -68,9 +87,13 @@ public class CommandHandler {
 
     public void executeCommand(String[] commandLine) {
         String command = commandLine[0];
+        if(!command.equals("init")) validateInitiated();
         String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
         switch (command) {
+            case "init" :
+                init();
+                break;
             case "install":
                 install(packageName);
                 break;
@@ -85,8 +108,30 @@ public class CommandHandler {
                 break;
             case "build":
                 build();
+                break;
             default:
                 System.out.println("Unknown command: " + command);
+        }
+    }
+    
+    public void init() {
+        validateNotInitated();
+
+        // 메타데이터 추출
+        DebugPrinter.print("- extracting metadata...");
+        BuildToolType buildToolType = new ProjectDetector().detectBuildTool();
+        DebugPrinter.print("- build tool for current project: " + buildToolType.toString().toLowerCase());
+        MetadataExtractor extractor = resolveMetadataExtractor(buildToolType);
+        ProjectMetadata metadata = extractor.extract(Paths.get(""));
+
+        // 메타데이터 저장
+        DebugPrinter.print("- saving metadata...");
+        try {
+            metadataService.setMetadata(metadata);
+            DebugPrinter.print("- saved metadata");
+        } catch (IOException e) {
+            DebugPrinter.print("- exception while saving metadata: " + e.getMessage());
+            DebugPrinter.debug(Arrays.toString(e.getStackTrace()));
         }
     }
 
@@ -145,4 +190,23 @@ public class CommandHandler {
             System.out.println("Build fail.");
         }
     }
+
+
+    /** jpm init 완료한 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하는지 확인) */
+    private void validateInitiated() {
+
+        if(!isInitiated) {
+            DebugPrinter.print("jpm is not initiated. try 'jpm init'.");
+        }
+        exit(1);
+    }
+
+    /** jpm init 하지 않은 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하지 않는지 확인) */
+    private void validateNotInitated() {
+        if(isInitiated) {
+            DebugPrinter.print("jpm is already initiated.");
+            exit(0);
+        }
+    }
+
 }
