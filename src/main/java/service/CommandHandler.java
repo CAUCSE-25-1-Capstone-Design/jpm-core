@@ -110,6 +110,11 @@ public class CommandHandler {
                 build();
                 break;
             default:
+                if(command.startsWith("\"")) {
+                    // 자연어
+                    // 구현 필요
+                    // 세 번째 인자 packagename 바꿀 필요 있음
+                }
                 System.out.println("Unknown command: " + command);
         }
     }
