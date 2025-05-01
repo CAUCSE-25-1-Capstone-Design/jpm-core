@@ -1,7 +1,11 @@
 package jpm.core;
 
 import jpm.entity.ProjectMetadata;
+import jpm.enums.BuildToolType;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Map;
 
@@ -15,56 +19,68 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public boolean build(ProjectMetadata projectMetadata, Map<String, String> options) {
+        BuildToolType buildTool = projectMetadata.getBuildToolType();  // "gradle"일 것으로 예상
+        if (buildTool != BuildToolType.GRADLE) {
+            System.out.println("Unsupported build tool: " + buildTool);
+            return false;
+        }
 
-//        String buildTool = projectMetadata.getBuildToopType();  // "gradle"일 것으로 예상
-//        if (!"gradle".equalsIgnoreCase(buildTool)) {
-//            System.out.println("지원하지 않는 빌드 툴입니다: " + buildTool);
-//            return false;
-//        }
-//
-//        try {
-//            // gradlew 파일 존재 여부 확인
-//            File gradlew = new File("gradlew");
-//            String command;
-//
-//            if (gradlew.exists() && gradlew.canExecute()) {
-//                command = "./gradlew build";
-//            } else {
-//                command = "gradle build";
-//            }
-//
-//            // 옵션 처리
-//            if (options != null) {
-//                if ("true".equalsIgnoreCase(options.get("skipTests"))) {
-//                    command += " -x test";
-//                }
-//                if ("true".equalsIgnoreCase(options.get("verbose"))) {
-//                    command += " --info";
-//                }
-//            }
-//
-//            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
-//            builder.redirectErrorStream(true);
-//            builder.directory(new File(".")); // 현재 디렉토리 기준
-//            Process process = builder.start();
-//
-//            // 빌드 로그 출력
-//            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-//                String line;
-//                while ((line = reader.readLine()) != null) {
-//                    System.out.println(line);
-//                }
-//            }
-//
-//            int exitCode = process.waitFor();
-//            return exitCode == 0;
-//
-//        } catch (Exception e) {
-//            System.err.println("빌드 실패: " + e.getMessage());
-//            return false;
-//        }
-        return false;
+        try {
+            // gradlew 파일 존재 여부 확인
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand;
+
+            // Windows: gradlew.bat, UNIX 계열: gradlew
+            if (isWindows) {
+                gradleCommand = "gradlew.bat";  // Windows에서 gradlew.bat 사용
+            } else {
+                gradleCommand = "./gradlew";  // macOS/Linux에서 gradlew 사용
+            }
+
+            File gradleFile = new File(gradleCommand);
+
+            // Gradle wrapper 파일이 없다면 시스템 gradle을 사용
+            if (!gradleFile.exists()) {
+                System.out.println("Gradle wrapper not found. Using system gradle instead.");
+                gradleCommand = "gradle";
+            } else if (!isWindows) {
+                // macOS / Linux: gradlew 파일에 실행 권한이 없다면 실행 권한 부여
+                if (!gradleFile.canExecute()) {
+                    ProcessBuilder chmodBuilder = new ProcessBuilder("chmod", "+x", gradleCommand);
+                    chmodBuilder.inheritIO().start().waitFor();
+                }
+            }
+
+            // 빌드 명령어 생성
+            String command = gradleCommand + " build";
+
+            // 옵션 처리
+            if (options != null) {
+                if ("true".equalsIgnoreCase(options.get("skipTests"))) {
+                    command += " -x test";
+                }
+                if ("true".equalsIgnoreCase(options.get("verbose"))) {
+                    command += " --info";
+                }
+            }
+
+            // Gradle 빌드 명령어 실행
+            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
+            builder.inheritIO();  // 콘솔 출력 보이게 설정
+
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            // 빌드 결과 확인
+            return exitCode == 0;
+
+        } catch (Exception e) {
+            System.err.println("Build Fail: " + e.getMessage());
+            return false;
+        }
     }
+
 
     /**
      * 프로젝트 테스트 실행
