@@ -1,9 +1,10 @@
 package service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jpm.entity.ProjectMetadata;
 import java.nio.file.Path;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import jpm.util.DebugPrinter;
 
 import java.io.FileNotFoundException;
@@ -20,15 +21,16 @@ public class MetadataService {
     private static final String METADATA_FILENAME = ".jpm-metadata";
     
     private ProjectMetadata metadata; // 메모리에 로드된 메타데이터
+    private final ObjectMapper objectMapper;
     
-    private final Gson gson;
 
     /**
      * 생성자 - private으로 선언하여 외부에서 인스턴스화 방지
      */
     private MetadataService() {
-        // Gson 초기화 - 가독성을 위한 Pretty Printing 설정
-        gson = new GsonBuilder().setPrettyPrinting().create();
+        objectMapper = new ObjectMapper()
+                .enable(SerializationFeature.INDENT_OUTPUT)
+                .registerModule(new JavaTimeModule());
     }
 
     /**
@@ -66,9 +68,7 @@ public class MetadataService {
             throw new FileNotFoundException("메타데이터 파일을 찾을 수 없습니다: " + metadataPath);
         }
 
-        String jsonContent = Files.readString(metadataPath);
-        metadata = gson.fromJson(jsonContent, ProjectMetadata.class);
-
+        metadata = objectMapper.readValue(metadataPath.toFile(), ProjectMetadata.class);
         DebugPrinter.debug("메타데이터 로드 완료: " + metadataPath);
     }
 
@@ -99,10 +99,7 @@ public class MetadataService {
         }
 
         Path metadataPath = projectRoot.resolve(METADATA_FILENAME);
-        String jsonContent = gson.toJson(metadata);
-
-        Files.writeString(metadataPath, jsonContent);
-
+        objectMapper.writeValue(metadataPath.toFile(), metadata);
         DebugPrinter.debug("메타데이터 저장 완료: " + metadataPath);
     }
 
