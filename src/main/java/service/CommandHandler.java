@@ -7,22 +7,35 @@ import jpm.entity.ProjectMetadata;
 import jpm.enums.BuildToolType;
 import repository.MavenCentralSearcher;
 
+import java.nio.file.Paths;
 import java.util.HashMap;
-import java.util.Map;
+
+import static java.lang.System.exit;
 
 public class CommandHandler {
     private final DependencyManagementApi dependencyManager;
     private final BuildApiAdaptor buildApiAdaptor;
     private final MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
-    /**
-     * MetadataService 구현되면 아래 코드 수정
-     */
-    // private final ProjectMetadata projectMetadata = MetadataService.getMetadata();
-    private final ProjectMetadata projectMetadata = new ProjectMetadata();
 
     public CommandHandler() {
-        this.dependencyManager = resolveDependencyManager(projectMetadata); // 임시
-        this.buildApiAdaptor = resolveBuildApiAdaptor(projectMetadata); // 임시
+        ProjectMetadata projectMetadata = getMetadata();
+
+        this.dependencyManager = resolveDependencyManager(projectMetadata);
+        this.buildApiAdaptor = resolveBuildApiAdaptor(projectMetadata);
+    }
+
+    private ProjectMetadata getMetadata() {
+        MetadataService metadataService = MetadataService.getInstance();
+
+        try {
+            metadataService.loadMetadata(Paths.get("").toAbsolutePath());
+        }
+        catch(Exception e) {
+            System.out.println("Metadata file load fail: " + e.getMessage());
+            exit(1);
+        }
+
+        return metadataService.getMetadata();
     }
 
     private DependencyManagementApi resolveDependencyManager(ProjectMetadata projectMetadata) {
@@ -124,7 +137,7 @@ public class CommandHandler {
     }
 
     public void build() {
-        boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>());
+        boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>()); // option 일단 null
         if(buildSuccess) {
             System.out.println("Build success.");
         }
