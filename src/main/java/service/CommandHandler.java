@@ -1,46 +1,56 @@
 package service;
 
 import dependencyManager.*;
+import jpm.core.BuildApiAdaptor;
+import jpm.core.GradleApiAdaptor;
+import jpm.entity.ProjectMetadata;
+import jpm.enums.BuildToolType;
 import repository.MavenCentralSearcher;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 public class CommandHandler {
-    private final DependencyManagementAPI dependencyManager;
+    private final DependencyManagementApi dependencyManager;
+    private final BuildApiAdaptor buildApiAdaptor;
     private final MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
+    /**
+     * MetadataService 구현되면 아래 코드 수정
+     */
+    // private final ProjectMetadata projectMetadata = MetadataService.getMetadata();
+    private final ProjectMetadata projectMetadata = new ProjectMetadata();
 
     public CommandHandler() {
-        this.dependencyManager = resolveDependencyManager();
+        this.dependencyManager = resolveDependencyManager(projectMetadata); // 임시
+        this.buildApiAdaptor = resolveBuildApiAdaptor(projectMetadata); // 임시
     }
 
-    private DependencyManagementAPI resolveDependencyManager() {
-        String buildTool = readBuildToolFromMeta();
-        if (buildTool == null) {
-            throw new IllegalStateException("Cannot find build tool info from metadata file (.jpm-meta).");
+    private DependencyManagementApi resolveDependencyManager(ProjectMetadata projectMetadata) {
+        BuildToolType buildToolType = projectMetadata.getBuildToolType();
+        if (buildToolType == null) {
+            throw new IllegalStateException("Cannot find build tool info from metadata.");
         }
 
-        return switch (buildTool.toLowerCase()) {
-            case "gradle" -> new GradleDependencyManager();
-            case "maven" -> new MavenDependencyManager();
-            // case "none" -> new NoBuildToolDependencyManager(); needs implementation
-            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildTool);
+        return switch (buildToolType) {
+            case GRADLE -> new GradleDependencyManager();
+            case MAVEN -> new MavenDependencyManager();
+            // case NONE -> new NoBuildToolDependencyManager(); needs implementation
+            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }
 
-    private String readBuildToolFromMeta() {
-        try (BufferedReader reader = new BufferedReader(new FileReader(".jpm-meta"))) { // temporary metadata file name
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("buildTool=")) { // temporary metadata file structure
-                    return line.split("=", 2)[1].trim();
-                }
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("Error reading metadata file: " + e.getMessage());
+    private BuildApiAdaptor resolveBuildApiAdaptor(ProjectMetadata projectMetadata) {
+        BuildToolType buildToolType = projectMetadata.getBuildToolType();
+        if (buildToolType == null) {
+            throw new IllegalStateException("Cannot find build tool info from metadata.");
         }
-        return null;
+
+        return switch (buildToolType) {
+            case GRADLE -> new GradleApiAdaptor();
+            // case MAVEN -> new MavenApiAdaptor(); needs implementation
+            // case NONE -> new NoBuildApiAdaptor(); needs implementation
+            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
+        };
     }
 
     public void executeCommand(String[] commandLine) {
@@ -60,6 +70,8 @@ public class CommandHandler {
             case "delete":
                 delete(packageName);
                 break;
+            case "build":
+                build();
             default:
                 System.out.println("Unknown command: " + command);
         }
@@ -109,5 +121,15 @@ public class CommandHandler {
 
         dependencyManager.removeDependency(pkg);
         dependencyManager.refreshDependencies();
+    }
+
+    public void build() {
+        boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>());
+        if(buildSuccess) {
+            System.out.println("Build success.");
+        }
+        else {
+            System.out.println("Build fail.");
+        }
     }
 }

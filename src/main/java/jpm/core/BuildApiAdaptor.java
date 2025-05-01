@@ -10,11 +10,10 @@ public interface BuildApiAdaptor {
     /**
      * 프로젝트 빌드 실행
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @param options 빌드 옵션 (예: skip tests, verbose 등)
      * @return 빌드 성공 여부
      */
-    boolean build(ProjectMetadata projectMetadata, Map<String, String> options);
+    boolean build(Map<String, String> options);
 
     /**
      * 프로젝트 테스트 실행
