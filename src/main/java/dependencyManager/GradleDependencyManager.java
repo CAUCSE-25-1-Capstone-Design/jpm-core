@@ -34,13 +34,13 @@ public class GradleDependencyManager implements DependencyManagementAPI {
 
             if (!alreadyExists) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("패키지가 추가되었습니다: " + pkg + ":" + version);
+                System.out.println("Package added: " + pkg + ":" + version);
             } else {
-                System.out.println("이미 존재하는 패키지입니다.");
+                System.out.println("Package already exists.");
             }
 
         } catch (IOException e) {
-            System.err.println("build.gradle 처리 오류: " + e.getMessage());
+            System.err.println("build.gradle processing error: " + e.getMessage());
         }
     }
 
@@ -65,13 +65,13 @@ public class GradleDependencyManager implements DependencyManagementAPI {
 
             if (found) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("패키지가 업데이트되었습니다: " + pkg + ":" + version);
+                System.out.println("Package updated: " + pkg + ":" + version);
             } else {
-                System.out.println("업데이트할 패키지를 찾을 수 없습니다.");
+                System.out.println("Package to update not found.");
             }
 
         } catch (IOException e) {
-            System.err.println("build.gradle 처리 오류: " + e.getMessage());
+            System.err.println("build.gradle processing error: " + e.getMessage());
         }
     }
 
@@ -93,27 +93,27 @@ public class GradleDependencyManager implements DependencyManagementAPI {
 
             if (removed) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("패키지가 삭제되었습니다: " + pkg);
+                System.out.println("Package removed: " + pkg);
             } else {
-                System.out.println("삭제할 패키지를 찾을 수 없습니다.");
+                System.out.println("Package to remove not found.");
             }
 
         } catch (IOException e) {
-            System.err.println("build.gradle 처리 오류: " + e.getMessage());
+            System.err.println("build.gradle processing error: " + e.getMessage());
         }
     }
 
     public void listDependencies() {
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
-            System.out.println("=== 현재 설정된 패키지 목록 ===");
+            System.out.println("=== Current dependencies ===");
             for (String line : lines) {
                 if (line.trim().startsWith("implementation")) {
                     System.out.println(" - " + line.trim());
                 }
             }
         } catch (IOException e) {
-            System.err.println("build.gradle 읽기 오류: " + e.getMessage());
+            System.err.println("build.gradle read error: " + e.getMessage());
         }
     }
 
@@ -126,29 +126,29 @@ public class GradleDependencyManager implements DependencyManagementAPI {
             File gradleFile = new File(gradleCommand);
 
             if (!gradleFile.exists()) {
-                System.out.println("Gradle wrapper 파일이 없어 시스템 gradle로 대체합니다.");
+                System.out.println("Gradle wrapper not found. Using system gradle instead.");
                 gradleCommand = "gradle";
             } else if (!isWindows) {
-                // macOS / Linux: gradlew 실행 권한 부여
+                // macOS / Linux: grant execute permission
                 ProcessBuilder chmodBuilder = new ProcessBuilder("chmod", "+x", gradleCommand);
                 chmodBuilder.inheritIO().start().waitFor();
             }
 
             ProcessBuilder builder = new ProcessBuilder(gradleCommand, "build", "--refresh-dependencies");
 
-            // 콘솔 출력 보기 원할 경우 inheritIO 사용
-            builder.inheritIO(); // 디버깅을 위해 출력 보이게 설정
+            // Show console output
+            builder.inheritIO();
 
             Process process = builder.start();
             int exitCode = process.waitFor();
 
             if (exitCode == 0) {
-                System.out.println("의존성 로드 완료");
+                System.out.println("Dependencies refreshed successfully.");
             } else {
-                System.err.println("의존성 로드 실패 (코드 " + exitCode + ")");
+                System.err.println("Dependency refresh failed (code " + exitCode + ").");
             }
         } catch (Exception e) {
-            System.err.println("의존성 로드 실행 오류: " + e.getMessage());
+            System.err.println("Dependency refresh error: " + e.getMessage());
         }
     }
 }

@@ -15,6 +15,54 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public boolean build(ProjectMetadata projectMetadata, Map<String, String> options) {
+
+//        String buildTool = projectMetadata.getBuildToopType();  // "gradle"일 것으로 예상
+//        if (!"gradle".equalsIgnoreCase(buildTool)) {
+//            System.out.println("지원하지 않는 빌드 툴입니다: " + buildTool);
+//            return false;
+//        }
+//
+//        try {
+//            // gradlew 파일 존재 여부 확인
+//            File gradlew = new File("gradlew");
+//            String command;
+//
+//            if (gradlew.exists() && gradlew.canExecute()) {
+//                command = "./gradlew build";
+//            } else {
+//                command = "gradle build";
+//            }
+//
+//            // 옵션 처리
+//            if (options != null) {
+//                if ("true".equalsIgnoreCase(options.get("skipTests"))) {
+//                    command += " -x test";
+//                }
+//                if ("true".equalsIgnoreCase(options.get("verbose"))) {
+//                    command += " --info";
+//                }
+//            }
+//
+//            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
+//            builder.redirectErrorStream(true);
+//            builder.directory(new File(".")); // 현재 디렉토리 기준
+//            Process process = builder.start();
+//
+//            // 빌드 로그 출력
+//            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+//                String line;
+//                while ((line = reader.readLine()) != null) {
+//                    System.out.println(line);
+//                }
+//            }
+//
+//            int exitCode = process.waitFor();
+//            return exitCode == 0;
+//
+//        } catch (Exception e) {
+//            System.err.println("빌드 실패: " + e.getMessage());
+//            return false;
+//        }
         return false;
     }
 

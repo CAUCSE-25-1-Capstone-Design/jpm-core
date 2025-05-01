@@ -18,27 +18,27 @@ public class CommandHandler {
     private DependencyManagementAPI resolveDependencyManager() {
         String buildTool = readBuildToolFromMeta();
         if (buildTool == null) {
-            throw new IllegalStateException("메타데이터 파일(.jpm-meta)에서 빌드 툴 정보를 찾을 수 없습니다.");
+            throw new IllegalStateException("Cannot find build tool info from metadata file (.jpm-meta).");
         }
 
         return switch (buildTool.toLowerCase()) {
             case "gradle" -> new GradleDependencyManager();
             case "maven" -> new MavenDependencyManager();
-            // case "none" -> new NoBuildToolDependencyManager(); 구현 필요
-            default -> throw new IllegalArgumentException("지원하지 않는 빌드 툴입니다: " + buildTool);
+            // case "none" -> new NoBuildToolDependencyManager(); needs implementation
+            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildTool);
         };
     }
 
     private String readBuildToolFromMeta() {
-        try (BufferedReader reader = new BufferedReader(new FileReader(".jpm-meta"))) { // 임시 메타데이터 파일 이름
+        try (BufferedReader reader = new BufferedReader(new FileReader(".jpm-meta"))) { // temporary metadata file name
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith("buildTool=")) { // 임시 메타데이터 파일 구조
+                if (line.startsWith("buildTool=")) { // temporary metadata file structure
                     return line.split("=", 2)[1].trim();
                 }
             }
         } catch (IOException e) {
-            throw new IllegalStateException("메타파일 읽기 오류: " + e.getMessage());
+            throw new IllegalStateException("Error reading metadata file: " + e.getMessage());
         }
         return null;
     }
@@ -61,19 +61,19 @@ public class CommandHandler {
                 delete(packageName);
                 break;
             default:
-                System.out.println("알 수 없는 명령어: " + command);
+                System.out.println("Unknown command: " + command);
         }
     }
 
     public void install(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("패키지를 찾을 수 없습니다: " + pkg);
+            System.out.println("Package not found: " + pkg);
             return;
         }
 
@@ -83,13 +83,13 @@ public class CommandHandler {
 
     public void update(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("패키지를 찾을 수 없습니다: " + pkg);
+            System.out.println("Package not found: " + pkg);
             return;
         }
 
@@ -103,7 +103,7 @@ public class CommandHandler {
 
     public void delete(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
