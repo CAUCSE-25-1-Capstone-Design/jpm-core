@@ -20,6 +20,7 @@ import java.nio.file.Paths;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -30,6 +31,7 @@ public class GradleMetadataExtractor implements MetadataExtractor {
 
     @Override
     public ProjectMetadata extract(Path projectRoot) {
+        DebugPrinter.info("- extracting project metadata");
         File projectDir = projectRoot.toFile();
         GradleConnector connector = GradleConnector.newConnector()
                 .forProjectDirectory(projectDir);
@@ -45,9 +47,11 @@ public class GradleMetadataExtractor implements MetadataExtractor {
             // Gradle API에서는 그룹과 버전을 직접 제공하지 않아 추론 필요
             String projectGroup = inferProjectGroup(gradleProject, projectRoot);
             String projectVersion = inferProjectVersion(gradleProject);
+            DebugPrinter.info("- project info: %s:%s (ver=%s)", projectGroup, projectName, projectVersion);
 
             // Java 버전 추출
             String javaVersion = extractJavaVersion(buildEnvironment);
+            DebugPrinter.info("- using JDK " + javaVersion);
 
             // 소스 디렉토리, 테스트 디렉토리, 출력 디렉토리 추출
             List<Path> sourceDirectories = extractSourceDirectories(projectRoot);
@@ -56,6 +60,11 @@ public class GradleMetadataExtractor implements MetadataExtractor {
 
             // 의존성 추출
             List<Dependency> dependencies = extractDependencies(ideaProject);
+            String dependencyInfos = "- current dependencies: \n" +
+                    dependencies.stream()
+                    .map(d -> String.format("  - %s:%s:%s (scope=%s)", d.getGroupId(), d.getArtifactId(), d.getVersion(), d.getScope()))
+                    .collect(Collectors.joining("\n"));
+            DebugPrinter.info(dependencyInfos);
 
             // 커스텀 설정 추출
             Map<String, String> customSettings = extractCustomSettings(gradleProject, buildEnvironment);
