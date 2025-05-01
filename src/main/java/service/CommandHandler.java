@@ -115,7 +115,7 @@ public class CommandHandler {
     }
     
     public void init() {
-        validateNotInitated();
+        validateNotInitiated();
 
         // 메타데이터 추출
         DebugPrinter.print("- extracting metadata...");
@@ -194,15 +194,14 @@ public class CommandHandler {
 
     /** jpm init 완료한 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하는지 확인) */
     private void validateInitiated() {
-
         if(!isInitiated) {
             DebugPrinter.print("jpm is not initiated. try 'jpm init'.");
+            exit(1);
         }
-        exit(1);
     }
 
     /** jpm init 하지 않은 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하지 않는지 확인) */
-    private void validateNotInitated() {
+    private void validateNotInitiated() {
         if(isInitiated) {
             DebugPrinter.print("jpm is already initiated.");
             exit(0);
