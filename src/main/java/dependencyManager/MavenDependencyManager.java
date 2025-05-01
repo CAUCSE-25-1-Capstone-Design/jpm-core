@@ -5,7 +5,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 
-public class MavenDependencyManager implements DependencyManagementAPI {
+public class MavenDependencyManager implements DependencyManagementApi {
     private static final String MAVEN_FILE = "pom.xml";
 
     @Override

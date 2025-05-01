@@ -1,6 +1,6 @@
 package dependencyManager;
 
-public interface DependencyManagementAPI {
+public interface DependencyManagementApi {
     void addDependency(String pkg, String version);
     void updateDependency(String pkg, String version);
     void removeDependency(String pkg);

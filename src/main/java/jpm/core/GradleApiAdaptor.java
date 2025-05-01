@@ -1,7 +1,11 @@
 package jpm.core;
 
 import jpm.entity.ProjectMetadata;
+import jpm.enums.BuildToolType;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Map;
 
@@ -9,14 +13,68 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
     /**
      * 프로젝트 빌드 실행
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @param options         빌드 옵션 (예: skip tests, verbose 등)
      * @return 빌드 성공 여부
      */
     @Override
-    public boolean build(ProjectMetadata projectMetadata, Map<String, String> options) {
-        return false;
+    public boolean build(Map<String, String> options) {
+
+        try {
+            // gradlew 파일 존재 여부 확인
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand;
+
+            // Windows: gradlew.bat, UNIX 계열: gradlew
+            if (isWindows) {
+                gradleCommand = "gradlew.bat";  // Windows에서 gradlew.bat 사용
+            } else {
+                gradleCommand = "./gradlew";  // macOS/Linux에서 gradlew 사용
+            }
+
+            File gradleFile = new File(gradleCommand);
+
+            // Gradle wrapper 파일이 없다면 시스템 gradle을 사용
+            if (!gradleFile.exists()) {
+                System.out.println("Gradle wrapper not found. Using system gradle instead.");
+                gradleCommand = "gradle";
+            } else if (!isWindows) {
+                // macOS / Linux: gradlew 파일에 실행 권한이 없다면 실행 권한 부여
+                if (!gradleFile.canExecute()) {
+                    ProcessBuilder chmodBuilder = new ProcessBuilder("chmod", "+x", gradleCommand);
+                    chmodBuilder.inheritIO().start().waitFor();
+                }
+            }
+
+            // 빌드 명령어 생성
+            String command = gradleCommand + " build";
+
+            // 옵션 처리
+            if (options != null) {
+                if ("true".equalsIgnoreCase(options.get("skipTests"))) {
+                    command += " -x test";
+                }
+                if ("true".equalsIgnoreCase(options.get("verbose"))) {
+                    command += " --info";
+                }
+            }
+
+            // Gradle 빌드 명령어 실행
+            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
+            builder.inheritIO();  // 콘솔 출력 보이게 설정
+
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            // 빌드 결과 확인
+            return exitCode == 0;
+
+        } catch (Exception e) {
+            System.err.println("Build Fail: " + e.getMessage());
+            return false;
+        }
     }
+
 
     /**
      * 프로젝트 테스트 실행

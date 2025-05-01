@@ -1,46 +1,56 @@
 package service;
 
 import dependencyManager.*;
+import jpm.core.BuildApiAdaptor;
+import jpm.core.GradleApiAdaptor;
+import jpm.entity.ProjectMetadata;
+import jpm.enums.BuildToolType;
 import repository.MavenCentralSearcher;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 public class CommandHandler {
-    private final DependencyManagementAPI dependencyManager;
+    private final DependencyManagementApi dependencyManager;
+    private final BuildApiAdaptor buildApiAdaptor;
     private final MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
+    /**
+     * MetadataService 구현되면 아래 코드 수정
+     */
+    // private final ProjectMetadata projectMetadata = MetadataService.getMetadata();
+    private final ProjectMetadata projectMetadata = new ProjectMetadata();
 
     public CommandHandler() {
-        this.dependencyManager = resolveDependencyManager();
+        this.dependencyManager = resolveDependencyManager(projectMetadata); // 임시
+        this.buildApiAdaptor = resolveBuildApiAdaptor(projectMetadata); // 임시
     }
 
-    private DependencyManagementAPI resolveDependencyManager() {
-        String buildTool = readBuildToolFromMeta();
-        if (buildTool == null) {
-            throw new IllegalStateException("메타데이터 파일(.jpm-meta)에서 빌드 툴 정보를 찾을 수 없습니다.");
+    private DependencyManagementApi resolveDependencyManager(ProjectMetadata projectMetadata) {
+        BuildToolType buildToolType = projectMetadata.getBuildToolType();
+        if (buildToolType == null) {
+            throw new IllegalStateException("Cannot find build tool info from metadata.");
         }
 
-        return switch (buildTool.toLowerCase()) {
-            case "gradle" -> new GradleDependencyManager();
-            case "maven" -> new MavenDependencyManager();
-            // case "none" -> new NoBuildToolDependencyManager(); 구현 필요
-            default -> throw new IllegalArgumentException("지원하지 않는 빌드 툴입니다: " + buildTool);
+        return switch (buildToolType) {
+            case GRADLE -> new GradleDependencyManager();
+            case MAVEN -> new MavenDependencyManager();
+            // case NONE -> new NoBuildToolDependencyManager(); needs implementation
+            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }
 
-    private String readBuildToolFromMeta() {
-        try (BufferedReader reader = new BufferedReader(new FileReader(".jpm-meta"))) { // 임시 메타데이터 파일 이름
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("buildTool=")) { // 임시 메타데이터 파일 구조
-                    return line.split("=", 2)[1].trim();
-                }
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("메타파일 읽기 오류: " + e.getMessage());
+    private BuildApiAdaptor resolveBuildApiAdaptor(ProjectMetadata projectMetadata) {
+        BuildToolType buildToolType = projectMetadata.getBuildToolType();
+        if (buildToolType == null) {
+            throw new IllegalStateException("Cannot find build tool info from metadata.");
         }
-        return null;
+
+        return switch (buildToolType) {
+            case GRADLE -> new GradleApiAdaptor();
+            // case MAVEN -> new MavenApiAdaptor(); needs implementation
+            // case NONE -> new NoBuildApiAdaptor(); needs implementation
+            default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
+        };
     }
 
     public void executeCommand(String[] commandLine) {
@@ -60,20 +70,22 @@ public class CommandHandler {
             case "delete":
                 delete(packageName);
                 break;
+            case "build":
+                build();
             default:
-                System.out.println("알 수 없는 명령어: " + command);
+                System.out.println("Unknown command: " + command);
         }
     }
 
     public void install(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("패키지를 찾을 수 없습니다: " + pkg);
+            System.out.println("Package not found: " + pkg);
             return;
         }
 
@@ -83,13 +95,13 @@ public class CommandHandler {
 
     public void update(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("패키지를 찾을 수 없습니다: " + pkg);
+            System.out.println("Package not found: " + pkg);
             return;
         }
 
@@ -103,11 +115,21 @@ public class CommandHandler {
 
     public void delete(String pkg) {
         if (pkg == null) {
-            System.out.println("패키지명을 입력하세요.");
+            System.out.println("Please specify a package name.");
             return;
         }
 
         dependencyManager.removeDependency(pkg);
         dependencyManager.refreshDependencies();
+    }
+
+    public void build() {
+        boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>());
+        if(buildSuccess) {
+            System.out.println("Build success.");
+        }
+        else {
+            System.out.println("Build fail.");
+        }
     }
 }
