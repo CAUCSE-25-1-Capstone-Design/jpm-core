@@ -20,6 +20,12 @@ dependencies {
     implementation 'org.gradle:gradle-tooling-api:8.4'  // Gradle Tooling API (Gradle 메타데이터 추출용)
     implementation 'org.slf4j:slf4j-api:2.0.9'  // Tooling API의 로깅을 위한 SLF4J
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.9'  // 로깅 구현체
+//    implementation 'com.google.code.gson:gson:2.13.1' // JSON 직렬화-역직렬화
+
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.2' // Jackson 코어 라이브러리
+
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.15.2' // Java 8 데이터타입 지원 (Path, LocalDateTime 등)
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.15.2'
 }
 
 application {
