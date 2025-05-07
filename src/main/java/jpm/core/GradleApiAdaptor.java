@@ -79,58 +79,76 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
     /**
      * 프로젝트 테스트 실행
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @param options         테스트 옵션 (예: 특정 테스트만 실행, 태그 등)
      * @return 테스트 성공 여부
      */
     @Override
-    public boolean test(ProjectMetadata projectMetadata, Map<String, String> options) {
+    public boolean test(Map<String, String> options) {
         return false;
     }
 
     /**
      * 프로젝트 애플리케이션 실행
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @param mainClass       실행할 메인 클래스 (null이면 자동 탐지)
      * @param args            실행 인자
      * @return 실행 성공 여부
      */
     @Override
-    public boolean run(ProjectMetadata projectMetadata, String mainClass, List<String> args) {
+    public boolean run(String mainClass, List<String> args) {
         return false;
     }
 
     /**
      * 프로젝트 생성물 정리
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @return 클린 성공 여부
      */
     @Override
-    public boolean clean(ProjectMetadata projectMetadata) {
-        return false;
+    public boolean clean() {
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
+            File gradleFile = new File(gradleCommand);
+
+            if (!gradleFile.exists()) {
+                gradleCommand = "gradle";
+            } else if (!isWindows && !gradleFile.canExecute()) {
+                new ProcessBuilder("chmod", "+x", gradleCommand).inheritIO().start().waitFor();
+            }
+
+            String command = gradleCommand + " clean";
+
+            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
+            builder.inheritIO();
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            return exitCode == 0;
+        } catch (Exception e) {
+            System.err.println("Clean Fail: " + e.getMessage());
+            return false;
+        }
     }
 
     /**
      * 프로젝트가 사용 중인 하위 빌드 도구 버전 조회
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @return 빌드 도구 버전 정보
      */
     @Override
-    public String getToolVersion(ProjectMetadata projectMetadata) {
+    public String getToolVersion() {
         return null;
     }
 
     /**
      * 이 어댑터가 주어진 프로젝트 메타데이터에 적용 가능한지 확인
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @return 적용 가능 여부
      */
     @Override
-    public boolean isApplicable(ProjectMetadata projectMetadata) {
+    public boolean isApplicable() {
         return false;
     }
 }
