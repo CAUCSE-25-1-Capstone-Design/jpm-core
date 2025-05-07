@@ -84,7 +84,33 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public boolean test(Map<String, String> options) {
-        return false;
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
+            File gradleFile = new File(gradleCommand);
+
+            if (!gradleFile.exists()) {
+                gradleCommand = "gradle";
+            } else if (!isWindows && !gradleFile.canExecute()) {
+                new ProcessBuilder("chmod", "+x", gradleCommand).inheritIO().start().waitFor();
+            }
+
+            String command = gradleCommand + " test";
+            if (options != null && "true".equalsIgnoreCase(options.get("verbose"))) {
+                command += " --info";
+            }
+
+            ProcessBuilder builder = new ProcessBuilder(command.split(" "));
+            builder.inheritIO();
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            return exitCode == 0;
+        } catch (Exception e) {
+            System.err.println("Test Fail: " + e.getMessage());
+            return false;
+        }
     }
 
     /**
