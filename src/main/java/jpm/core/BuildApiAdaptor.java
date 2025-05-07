@@ -37,10 +37,9 @@ public interface BuildApiAdaptor {
     /**
      * 프로젝트 생성물 정리
      *
-     * @param projectMetadata 프로젝트 메타데이터
      * @return 클린 성공 여부
      */
-    boolean clean(ProjectMetadata projectMetadata);
+    boolean clean();
 
     /**
      * 프로젝트가 사용 중인 하위 빌드 도구 버전 조회
