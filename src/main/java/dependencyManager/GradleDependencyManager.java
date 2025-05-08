@@ -93,9 +93,9 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (removed) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package removed: " + pkg);
+                System.out.println("Delete Success: " + pkg);
             } else {
-                System.out.println("Package to remove not found.");
+                System.out.println("Delete Fail: package to remove not found.");
             }
 
         } catch (IOException e) {
