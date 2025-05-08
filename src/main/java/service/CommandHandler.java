@@ -90,8 +90,7 @@ public class CommandHandler {
         if(!command.equals("init")) validateInitiated();
         String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
-        // 임시 run args
-        String[] args = Arrays.copyOfRange(commandLine, 1, commandLine.length - 1);
+        String[] args = commandLine.length > 1 ? Arrays.copyOfRange(commandLine, 1, commandLine.length) : null;
 
         switch (command) {
             case "init" :
@@ -225,7 +224,13 @@ public class CommandHandler {
     }
 
     public void run(String[] args) {
-        boolean runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), Arrays.asList(args));
+        boolean runSuccess;
+        if(args != null) {
+            runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), Arrays.asList(args));
+        }
+        else {
+            runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), null);
+        }
         if(runSuccess) {
             System.out.println("Run Success");
         }
@@ -263,7 +268,16 @@ public class CommandHandler {
         if(args[0].startsWith("--main")) {
             String mainClass = args[0].substring(7);
             if(buildApiAdaptor.setMainClass(mainClass)) {
-                System.out.println("Set MainClass '" + mainClass + "' Success");
+                if(metadataService.updateMetadataFile("mainClass", mainClass)) {
+                    try {
+                        metadataService.loadMetadata();
+                    }
+                    catch(Exception e) {
+                        System.out.println("Load Metadata Fail");
+                        return;
+                    }
+                    System.out.println("Set MainClass '" + mainClass + "' Success");
+                }
             }
             else {
                 System.out.println("Set Fail");

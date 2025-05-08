@@ -1,9 +1,13 @@
 package service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jpm.entity.ProjectMetadata;
+
+import java.io.File;
 import java.nio.file.Path;
 import jpm.util.DebugPrinter;
 
@@ -221,5 +225,38 @@ public class MetadataService {
         // 필수 필드 검증
         return metadata.getProjectRootPath() != null &&
                 metadata.getBuildToolType() != null;
+    }
+
+    public boolean updateMetadataFile(String key, String newValue) {
+        try {
+            // .jpm-metadata 파일 읽기
+            File metadataFile = new File(METADATA_FILENAME);
+            if (!metadataFile.exists()) {
+                System.err.println("파일을 찾을 수 없습니다: " + ".jpm-metadata");
+                return false;
+            }
+
+            // JSON 파싱
+            ObjectMapper mapper = new ObjectMapper();
+            JsonNode rootNode = mapper.readTree(metadataFile);
+
+            // "mainClass" 노드를 찾아서 값 수정
+            JsonNode mainClassNode = rootNode.path(key);
+            if (!mainClassNode.isMissingNode()) {
+                // mainClass 값 수정
+                ((ObjectNode) rootNode).put(key, newValue);
+
+                // 수정된 JSON 파일로 다시 저장
+                mapper.writerWithDefaultPrettyPrinter().writeValue(metadataFile, rootNode);
+                return true;
+            } else {
+                System.err.println("\"" + key + "\" 항목을 찾을 수 없습니다.");
+                return false;
+            }
+
+        } catch (IOException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }

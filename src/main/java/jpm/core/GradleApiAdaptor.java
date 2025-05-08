@@ -128,6 +128,11 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
                 return false;
             }
 
+            if(mainClass.equals("Optional.empty")) {
+                System.out.println("Run Fail: Please input 'jpm set --main=<package.Class>' for runnable project.");
+                return false;
+            }
+
             String os = System.getProperty("os.name").toLowerCase();
             boolean isWindows = os.contains("win");
             String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
