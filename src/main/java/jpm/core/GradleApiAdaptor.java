@@ -5,6 +5,7 @@ import jpm.enums.BuildToolType;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +123,35 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public boolean run(String mainClass, List<String> args) {
+        return false;
+    }
+
+    private boolean hasApplicationPlugin() {
+        try {
+            File groovyFile = new File("build.gradle");
+            File kotlinFile = new File("build.gradle.kts");
+            if (groovyFile.exists()) {
+                return containsApplicationPlugin(groovyFile);
+            }
+            else if (kotlinFile.exists()) {
+                return containsApplicationPlugin(kotlinFile);
+            }
+        } catch (Exception e) {
+            System.err.println("Plugin check failed: " + e.getMessage());
+        }
+        return false;
+    }
+
+    private boolean containsApplicationPlugin(File file) throws Exception {
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.startsWith("id 'application'") || line.startsWith("apply plugin: 'application'") || line.startsWith("application") || line.startsWith("apply(plugin = \"application\")")) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
