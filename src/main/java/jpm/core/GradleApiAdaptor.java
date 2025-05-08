@@ -3,10 +3,8 @@ package jpm.core;
 import jpm.entity.ProjectMetadata;
 import jpm.enums.BuildToolType;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.InputStreamReader;
+import java.io.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -124,6 +122,12 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
     @Override
     public boolean run(String mainClass, List<String> args) {
         try {
+            boolean isRunnable = hasApplicationPlugin();
+            if(!isRunnable) {
+                System.out.println("Run Fail: application is not exist");
+                return false;
+            }
+
             String os = System.getProperty("os.name").toLowerCase();
             boolean isWindows = os.contains("win");
             String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
@@ -160,13 +164,10 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
 
     private boolean hasApplicationPlugin() {
         try {
-            File groovyFile = new File("build.gradle");
-            File kotlinFile = new File("build.gradle.kts");
-            if (groovyFile.exists()) {
-                return containsApplicationPlugin(groovyFile);
-            }
-            else if (kotlinFile.exists()) {
-                return containsApplicationPlugin(kotlinFile);
+            File file = new File("build.gradle");
+            if (file.exists()) {
+                ensureApplicationPlugin(file);
+                return true;
             }
         } catch (Exception e) {
             System.err.println("Plugin check failed: " + e.getMessage());
@@ -174,18 +175,56 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
         return false;
     }
 
-    private boolean containsApplicationPlugin(File file) throws Exception {
+    private void ensureApplicationPlugin(File file) throws Exception {
+        List<String> lines = new ArrayList<>();
+        boolean hasApplication = false;
+        boolean pluginBlockFound = false;
+        int insertIndex = -1;
+
+        // 1. 파일을 읽으면서 application 플러그인 여부와 plugins 블록 위치 확인
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+            int lineNum = 0;
             while ((line = reader.readLine()) != null) {
-                line = line.trim();
-                if (line.startsWith("id 'application'") || line.startsWith("apply plugin: 'application'") || line.startsWith("application") || line.startsWith("apply(plugin = \"application\")")) {
-                    return true;
+                String trimmed = line.trim();
+                lines.add(line);
+
+                // application 플러그인 사용 여부
+                if (trimmed.startsWith("id 'application'") ||
+                        trimmed.startsWith("apply plugin: 'application'") ||
+                        trimmed.equals("application")) {
+                    hasApplication = true;
                 }
+
+                // plugins { 라인 다음 위치 저장
+                if (!pluginBlockFound && trimmed.startsWith("plugins {")) {
+                    pluginBlockFound = true;
+                    insertIndex = lineNum + 1;
+                }
+
+                lineNum++;
             }
         }
-        return false;
+
+        // 2. 없으면 plugins { 다음 줄에 추가
+        if (!hasApplication && insertIndex != -1) {
+            lines.add(insertIndex, "    id 'application'");
+            System.out.println("id 'application' 추가됨");
+
+            // 파일에 다시 씀
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                for (String l : lines) {
+                    writer.write(l);
+                    writer.newLine();
+                }
+            }
+        } else if (hasApplication) {
+            System.out.println("application 플러그인이 이미 포함되어 있음");
+        } else {
+            System.out.println("plugins { 블록을 찾을 수 없습니다. 수동으로 확인 필요");
+        }
     }
+
 
     /**
      * 프로젝트 생성물 정리
