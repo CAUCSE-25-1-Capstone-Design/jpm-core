@@ -46,13 +46,6 @@ public interface BuildApiAdaptor {
      */
     String getToolVersion();
 
-    /**
-     * 이 어댑터가 주어진 프로젝트 메타데이터에 적용 가능한지 확인
-     *
-     * @return 적용 가능 여부
-     */
-    boolean isApplicable();
-
     // 배포 (고려)
 
 }
