@@ -109,6 +109,18 @@ public class CommandHandler {
             case "build":
                 build();
                 break;
+            case "test":
+                test();
+                break;
+            case "run":
+                run();
+                break;
+            case "clean":
+                clean();
+                break;
+            case "getToolVersion":
+                getToolVersion();
+                break;
             default:
                 if(command.startsWith("\"")) {
                     // 자연어
@@ -206,6 +218,35 @@ public class CommandHandler {
         }
     }
 
+    public void run() {
+        boolean runSuccess = buildApiAdaptor.run(); // option 일단 null
+        if(runSuccess) {
+            System.out.println("Run Success");
+        }
+        else {
+            System.out.println("Run Fail");
+        }
+    }
+
+    public void clean() {
+        boolean cleanSuccess = buildApiAdaptor.clean(); // option 일단 null
+        if(cleanSuccess) {
+            System.out.println("Clean Success");
+        }
+        else {
+            System.out.println("Clean Fail");
+        }
+    }
+
+    public void getToolVersion() {
+        String version = buildApiAdaptor.getToolVersion(); // option 일단 null
+        if(version != null && !version.equals("UnKnown")) {
+            System.out.println(version);
+        }
+        else {
+            System.out.println("Get Version Fail");
+        }
+    }
 
     /** jpm init 완료한 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하는지 확인) */
     private void validateInitiated() {
