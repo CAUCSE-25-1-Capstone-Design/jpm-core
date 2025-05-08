@@ -90,6 +90,9 @@ public class CommandHandler {
         if(!command.equals("init")) validateInitiated();
         String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
+        // 임시 run args
+        String[] runArgs = Arrays.copyOfRange(commandLine, 1, commandLine.length - 1);
+
         switch (command) {
             case "init" :
                 init();
@@ -113,7 +116,7 @@ public class CommandHandler {
                 test();
                 break;
             case "run":
-                run();
+                run(runArgs);
                 break;
             case "clean":
                 clean();
@@ -218,8 +221,8 @@ public class CommandHandler {
         }
     }
 
-    public void run() {
-        boolean runSuccess = buildApiAdaptor.run(); // option 일단 null
+    public void run(String[] args) {
+        boolean runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), Arrays.asList(args));
         if(runSuccess) {
             System.out.println("Run Success");
         }
