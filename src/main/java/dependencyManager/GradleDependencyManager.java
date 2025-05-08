@@ -55,6 +55,11 @@ public class GradleDependencyManager implements DependencyManagementApi {
             for (String line : lines) {
                 Matcher matcher = pattern.matcher(line);
                 if (matcher.find()) {
+                    String currentVersion = matcher.group(3);
+                    if (currentVersion.equals(version)) {
+                        System.out.println("Update Fail: already latest version");
+                        return;
+                    }
                     String newLine = matcher.replaceAll("'" + pkg + ":" + version + "'");
                     newLines.add(newLine);
                     found = true;
@@ -65,9 +70,9 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (found) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package updated: " + pkg + ":" + version);
+                System.out.println("Update Success: " + pkg + ":" + version);
             } else {
-                System.out.println("Package to update not found.");
+                System.out.println("Update Fail: package to update not found.");
             }
 
         } catch (IOException e) {
