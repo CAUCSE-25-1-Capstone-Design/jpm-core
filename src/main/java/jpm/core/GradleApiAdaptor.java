@@ -165,7 +165,35 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public String getToolVersion() {
-        return null;
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
+            File gradleFile = new File(gradleCommand);
+
+            if (!gradleFile.exists()) {
+                gradleCommand = "gradle";
+            } else if (!isWindows && !gradleFile.canExecute()) {
+                new ProcessBuilder("chmod", "+x", gradleCommand).inheritIO().start().waitFor();
+            }
+
+            ProcessBuilder builder = new ProcessBuilder(gradleCommand, "--version");
+            Process process = builder.start();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.toLowerCase().startsWith("gradle ")) {
+                    return line.trim();  // e.g., "Gradle 8.7"
+                }
+            }
+
+            process.waitFor();
+            return "Unknown";
+        } catch (Exception e) {
+            System.err.println("Version Detect Fail: " + e.getMessage());
+            return null;
+        }
     }
 
     /**
