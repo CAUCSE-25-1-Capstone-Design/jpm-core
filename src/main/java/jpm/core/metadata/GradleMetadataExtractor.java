@@ -36,6 +36,8 @@ public class GradleMetadataExtractor implements MetadataExtractor {
         GradleConnector connector = GradleConnector.newConnector()
                 .forProjectDirectory(projectDir);
 
+        String mainClass = String.valueOf(extractMainClass(projectDir));
+
         try (ProjectConnection connection = connector.connect()) {
             // 프로젝트 모델 / 빌드 환경 모델 / IDEA 프로젝트 모델 추출
             GradleProject gradleProject = connection.getModel(GradleProject.class);
@@ -72,6 +74,7 @@ public class GradleMetadataExtractor implements MetadataExtractor {
             // 프로젝트 메타데이터 빌드
             ProjectMetadata metadata = ProjectMetadata.builder()
                     .buildToolType(BuildToolType.GRADLE)
+                    .mainClass(mainClass)
                     .projectRootPath(projectRoot)
                     .buildFilePath(findBuildFilePath(projectRoot))
                     .sourceDirectories(sourceDirectories)
@@ -90,6 +93,25 @@ public class GradleMetadataExtractor implements MetadataExtractor {
         } catch (Exception e) {
             throw new RuntimeException("Gradle 프로젝트 메타데이터 추출 중 오류 발생", e);
         }
+    }
+
+    public Optional<String> extractMainClass(File projectDir) {
+        File buildFile = new File(projectDir, "build.gradle");
+        if (!buildFile.exists()) buildFile = new File(projectDir, "build.gradle.kts");
+        if (!buildFile.exists()) return Optional.empty();
+
+        try {
+            List<String> lines = Files.readAllLines(buildFile.toPath());
+            for (String line : lines) {
+                if (line.contains("mainClassName") || line.contains("mainClass")) {
+                    Matcher m = Pattern.compile("mainClass(Name)?\\s*=\\s*[\"'](.+)[\"']").matcher(line);
+                    if (m.find()) return Optional.of(m.group(2));
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return Optional.empty();
     }
 
     @Override
@@ -255,9 +277,6 @@ public class GradleMetadataExtractor implements MetadataExtractor {
         return "unspecified";  // Gradle의 기본 버전값
     }
 
-    /**
-     * Java 버전 정보를 추출합니다.
-     */
     /**
      * Java 버전 정보를 추출합니다.
      * 경로에서 정규식을 사용하여 버전을 추출합니다.
@@ -628,6 +647,7 @@ public class GradleMetadataExtractor implements MetadataExtractor {
     private static void printMetadata(ProjectMetadata metadata) {
         System.out.println("\n===== 추출된 Gradle 프로젝트 메타데이터 =====");
         System.out.println("프로젝트 이름: " + metadata.getProjectName());
+
         System.out.println("프로젝트 그룹: " + metadata.getProjectGroup());
         System.out.println("프로젝트 버전: " + metadata.getProjectVersion());
         System.out.println("Java 버전: " + metadata.getJavaVersion());

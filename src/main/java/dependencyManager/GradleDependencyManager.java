@@ -34,13 +34,13 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (!alreadyExists) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package added: " + pkg + ":" + version);
+                System.out.println("Install Success: " + pkg + ":" + version);
             } else {
-                System.out.println("Package already exists.");
+                System.out.println("Install Fail: package already exist.");
             }
 
         } catch (IOException e) {
-            System.err.println("build.gradle processing error: " + e.getMessage());
+            System.out.println("build.gradle processing error: " + e.getMessage());
         }
     }
 
@@ -55,6 +55,11 @@ public class GradleDependencyManager implements DependencyManagementApi {
             for (String line : lines) {
                 Matcher matcher = pattern.matcher(line);
                 if (matcher.find()) {
+                    String currentVersion = matcher.group(3);
+                    if (currentVersion.equals(version)) {
+                        System.out.println("Update Fail: already latest version");
+                        return;
+                    }
                     String newLine = matcher.replaceAll("'" + pkg + ":" + version + "'");
                     newLines.add(newLine);
                     found = true;
@@ -65,9 +70,9 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (found) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package updated: " + pkg + ":" + version);
+                System.out.println("Update Success: " + pkg + ":" + version);
             } else {
-                System.out.println("Package to update not found.");
+                System.out.println("Update Fail: package to update not found.");
             }
 
         } catch (IOException e) {
@@ -93,9 +98,9 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (removed) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package removed: " + pkg);
+                System.out.println("Delete Success: " + pkg);
             } else {
-                System.out.println("Package to remove not found.");
+                System.out.println("Delete Fail: package to remove not found.");
             }
 
         } catch (IOException e) {

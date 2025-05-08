@@ -65,7 +65,7 @@ public class CommandHandler {
 
         return switch (buildToolType) {
             case GRADLE -> new GradleDependencyManager();
-            case MAVEN -> new MavenDependencyManager();
+            // case MAVEN -> new MavenDependencyManager();
             // case NONE -> new NoBuildToolDependencyManager(); needs implementation
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
@@ -90,6 +90,9 @@ public class CommandHandler {
         if(!command.equals("init")) validateInitiated();
         String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
+        // 임시 run args
+        String[] runArgs = Arrays.copyOfRange(commandLine, 1, commandLine.length - 1);
+
         switch (command) {
             case "init" :
                 init();
@@ -108,6 +111,18 @@ public class CommandHandler {
                 break;
             case "build":
                 build();
+                break;
+            case "test":
+                test();
+                break;
+            case "run":
+                run(runArgs);
+                break;
+            case "clean":
+                clean();
+                break;
+            case "getToolVersion":
+                getToolVersion();
                 break;
             default:
                 if(command.startsWith("\"")) {
@@ -148,7 +163,7 @@ public class CommandHandler {
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("Package not found: " + pkg);
+            System.out.println("Install Fail: package not found: " + pkg);
             return;
         }
 
@@ -189,13 +204,52 @@ public class CommandHandler {
     public void build() {
         boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>()); // option 일단 null
         if(buildSuccess) {
-            System.out.println("Build success.");
+            System.out.println("Build Success");
         }
         else {
-            System.out.println("Build fail.");
+            System.out.println("Build Fail");
         }
     }
 
+    public void test() {
+        boolean testSuccess = buildApiAdaptor.test(new HashMap<String, String>()); // option 일단 null
+        if(testSuccess) {
+            System.out.println("Test Success");
+        }
+        else {
+            System.out.println("Test Fail");
+        }
+    }
+
+    public void run(String[] args) {
+        boolean runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), Arrays.asList(args));
+        if(runSuccess) {
+            System.out.println("Run Success");
+        }
+        else {
+            System.out.println("Run Fail");
+        }
+    }
+
+    public void clean() {
+        boolean cleanSuccess = buildApiAdaptor.clean(); // option 일단 null
+        if(cleanSuccess) {
+            System.out.println("Clean Success");
+        }
+        else {
+            System.out.println("Clean Fail");
+        }
+    }
+
+    public void getToolVersion() {
+        String version = buildApiAdaptor.getToolVersion(); // option 일단 null
+        if(version != null && !version.equals("UnKnown")) {
+            System.out.println(version);
+        }
+        else {
+            System.out.println("Get Version Fail");
+        }
+    }
 
     /** jpm init 완료한 상태인지 확인 (= 현재 디렉토리에 jpm metadata 파일이 존재하는지 확인) */
     private void validateInitiated() {

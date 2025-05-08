@@ -18,6 +18,7 @@ public class ProjectMetadata {
     // 생각나는 대로 나열해봄
     // todo 파일에 저장하기 (.jpm/config.json 등)
     private BuildToolType buildToolType;        // 빌드 도구 유형
+    private String mainClass;                   // 진입점 포함한 클래스
     private Path projectRootPath;               // 프로젝트 루트 디렉토리
     private Path buildFilePath;                 // 빌드 파일 경로(pom.xml, build.gradle 등)
     @Builder.Default
