@@ -123,7 +123,39 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
      */
     @Override
     public boolean run(String mainClass, List<String> args) {
-        return false;
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            boolean isWindows = os.contains("win");
+            String gradleCommand = isWindows ? "gradlew.bat" : "./gradlew";
+            File gradleFile = new File(gradleCommand);
+
+            if (!gradleFile.exists()) {
+                gradleCommand = "gradle";
+            } else if (!isWindows && !gradleFile.canExecute()) {
+                new ProcessBuilder("chmod", "+x", gradleCommand).inheritIO().start().waitFor();
+            }
+
+            StringBuilder commandBuilder = new StringBuilder(gradleCommand + " run");
+            if (mainClass != null && !mainClass.isEmpty()) {
+                commandBuilder.append(" -PmainClass=").append(mainClass);
+            }
+
+            if (args != null && !args.isEmpty()) {
+                for (String arg : args) {
+                    commandBuilder.append(" --args=\"").append(arg).append("\"");
+                }
+            }
+
+            ProcessBuilder builder = new ProcessBuilder(commandBuilder.toString().split(" "));
+            builder.inheritIO();
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            return exitCode == 0;
+        } catch (Exception e) {
+            System.err.println("Run Fail: " + e.getMessage());
+            return false;
+        }
     }
 
     private boolean hasApplicationPlugin() {
