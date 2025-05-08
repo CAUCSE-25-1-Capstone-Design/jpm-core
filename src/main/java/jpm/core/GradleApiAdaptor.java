@@ -1,8 +1,5 @@
 package jpm.core;
 
-import jpm.entity.ProjectMetadata;
-import jpm.enums.BuildToolType;
-
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;

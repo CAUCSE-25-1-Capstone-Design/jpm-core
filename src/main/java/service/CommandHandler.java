@@ -65,7 +65,7 @@ public class CommandHandler {
 
         return switch (buildToolType) {
             case GRADLE -> new GradleDependencyManager();
-            case MAVEN -> new MavenDependencyManager();
+            // case MAVEN -> new MavenDependencyManager();
             // case NONE -> new NoBuildToolDependencyManager(); needs implementation
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
@@ -148,7 +148,7 @@ public class CommandHandler {
 
         String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
         if (latestVersion == null) {
-            System.out.println("Package not found: " + pkg);
+            System.out.println("Install Fail: package not found: " + pkg);
             return;
         }
 

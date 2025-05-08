@@ -34,13 +34,13 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             if (!alreadyExists) {
                 Files.write(Paths.get(GRADLE_FILE), newLines);
-                System.out.println("Package added: " + pkg + ":" + version);
+                System.out.println("Install Success: " + pkg + ":" + version);
             } else {
-                System.out.println("Package already exists.");
+                System.out.println("Install Fail: package already exist.");
             }
 
         } catch (IOException e) {
-            System.err.println("build.gradle processing error: " + e.getMessage());
+            System.out.println("build.gradle processing error: " + e.getMessage());
         }
     }
 
