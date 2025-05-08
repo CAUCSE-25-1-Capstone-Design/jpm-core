@@ -91,7 +91,7 @@ public class CommandHandler {
         String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
         // 임시 run args
-        String[] runArgs = Arrays.copyOfRange(commandLine, 1, commandLine.length - 1);
+        String[] args = Arrays.copyOfRange(commandLine, 1, commandLine.length - 1);
 
         switch (command) {
             case "init" :
@@ -116,13 +116,16 @@ public class CommandHandler {
                 test();
                 break;
             case "run":
-                run(runArgs);
+                run(args);
                 break;
             case "clean":
                 clean();
                 break;
-            case "getToolVersion":
+            case "--tool-version":
                 getToolVersion();
+                break;
+            case "set":
+                set(args);
                 break;
             default:
                 if(command.startsWith("\"")) {
@@ -248,6 +251,23 @@ public class CommandHandler {
         }
         else {
             System.out.println("Get Version Fail");
+        }
+    }
+
+    public void set(String[] args) {
+        if(args == null) {
+            System.out.println("You need additional keyword.\nex: jpm set --main=Main");
+            return;
+        }
+
+        if(args[0].startsWith("--main")) {
+            String mainClass = args[0].substring(7);
+            if(buildApiAdaptor.setMainClass(mainClass)) {
+                System.out.println("Set MainClass '" + mainClass + "' Success");
+            }
+            else {
+                System.out.println("Set Fail");
+            }
         }
     }
 

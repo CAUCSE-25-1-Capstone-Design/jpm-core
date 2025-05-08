@@ -46,6 +46,13 @@ public interface BuildApiAdaptor {
      */
     String getToolVersion();
 
+    /**
+     * 프로젝트 메인 클래스 설정
+     *
+     * @return 설정 성공 여부
+     */
+    boolean setMainClass(String mainClass);
+
     // 배포 (고려)
 
 }

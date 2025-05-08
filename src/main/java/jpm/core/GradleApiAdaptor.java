@@ -1,6 +1,9 @@
 package jpm.core;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -292,6 +295,88 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
             System.err.println("Version Detect Fail: " + e.getMessage());
             return null;
         }
+    }
+
+    public boolean setMainClass(String mainClass) {
+        try {
+            Path path = Paths.get("build.gradle");
+            List<String> lines = Files.readAllLines(path);
+            List<String> newLines = new ArrayList<>();
+
+            boolean hasApplicationPlugin = false;
+            boolean inApplicationBlock = false;
+            boolean mainClassSet = false;
+
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i).trim();
+
+                // application 플러그인이 있는지 확인
+                if (line.matches("id ['\"]application['\"]")) {
+                    hasApplicationPlugin = true;
+                }
+
+                // application 블록 감지 및 mainClass 교체
+                if (line.startsWith("application {")) {
+                    inApplicationBlock = true;
+                    newLines.add(lines.get(i));
+                    continue;
+                }
+
+                if (inApplicationBlock) {
+                    if (line.startsWith("mainClass")) {
+                        // 기존 mainClass 줄 교체
+                        newLines.add("    mainClass = '" + mainClass + "'");
+                        mainClassSet = true;
+
+                        // 다음 줄 스킵 (기존 mainClass 줄)
+                        while (++i < lines.size() && lines.get(i).trim().startsWith("mainClass")) {}
+                        i--; // 루프가 i++ 되므로 한 줄 되돌리기
+                        continue;
+                    } else if (line.startsWith("}")) {
+                        if (!mainClassSet) {
+                            newLines.add("    mainClass = '" + mainClass + "'");
+                            mainClassSet = true;
+                        }
+                        inApplicationBlock = false;
+                    }
+                }
+
+                newLines.add(lines.get(i));
+            }
+
+            // application 플러그인 없으면 추가
+            if (!hasApplicationPlugin) {
+                int pluginIndex = -1;
+                for (int i = 0; i < newLines.size(); i++) {
+                    if (newLines.get(i).trim().startsWith("plugins {")) {
+                        pluginIndex = i;
+                        break;
+                    }
+                }
+                if (pluginIndex != -1) {
+                    newLines.add(pluginIndex + 1, "    id 'application'");
+                } else {
+                    newLines.add(0, "plugins { id 'application' }");
+                }
+            }
+
+            // application 블록이 없었으면 맨 끝에 추가
+            if (!mainClassSet) {
+                newLines.add("");
+                newLines.add("application {");
+                newLines.add("    mainClass = '" + mainClass + "'");
+                newLines.add("}");
+            }
+
+            // 파일 덮어쓰기
+            Files.write(path, newLines);
+            return true;
+
+        } catch (IOException e) {
+            System.err.println("build.gradle processing error: " + e.getMessage());
+        }
+
+        return false;
     }
 
 }
