@@ -189,10 +189,20 @@ public class CommandHandler {
     public void build() {
         boolean buildSuccess = buildApiAdaptor.build(new HashMap<String, String>()); // option 일단 null
         if(buildSuccess) {
-            System.out.println("Build success.");
+            System.out.println("Build Success");
         }
         else {
-            System.out.println("Build fail.");
+            System.out.println("Build Fail");
+        }
+    }
+
+    public void test() {
+        boolean testSuccess = buildApiAdaptor.test(new HashMap<String, String>()); // option 일단 null
+        if(testSuccess) {
+            System.out.println("Test Success");
+        }
+        else {
+            System.out.println("Test Fail");
         }
     }
 
