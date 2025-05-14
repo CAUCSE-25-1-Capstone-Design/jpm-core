@@ -100,13 +100,13 @@ public class CommandHandler {
                 install(args);
                 break;
             case "update":
-                update(packageName);
+                update(args);
                 break;
             case "list":
                 list();
                 break;
             case "delete":
-                delete(packageName);
+                delete(args);
                 break;
             case "build":
                 build();
@@ -203,13 +203,13 @@ public class CommandHandler {
         dependencyManager.listDependencies();
     }
 
-    public void delete(String pkg) {
-        if (pkg == null) {
+    public void delete(String[] pkgs) {
+        if (pkgs == null) {
             System.out.println("Please specify a package name.");
             return;
         }
 
-        dependencyManager.removeDependency(pkg);
+        dependencyManager.removeDependency(pkgs);
         dependencyManager.refreshDependencies();
     }
 
