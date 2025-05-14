@@ -8,6 +8,130 @@ import java.util.regex.*;
 public class GradleDependencyManager implements DependencyManagementApi {
     private static final String GRADLE_FILE = "build.gradle";
 
+    public void addDependency(String[] pkgs, String version) { ///////////////////
+        try {
+            List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
+            boolean inDependencies = false;
+
+            List<String> newLines = new ArrayList<>();
+            Set<String> existingPackages = new HashSet<>(); ///////////////////
+
+            for (String line : lines) {
+                for (String pkg : pkgs) {
+                    if (line.contains(pkg)) {
+                        existingPackages.add(pkg); ///////////////////
+                    }
+                }
+
+                newLines.add(line);
+                if (line.trim().equals("dependencies {")) {
+                    for (String pkg : pkgs) {
+                        if (!existingPackages.contains(pkg)) {
+                            newLines.add("    implementation '" + pkg + ":" + version + "'"); ///////////////////
+                        }
+                    }
+                    inDependencies = true;
+                }
+
+                if (inDependencies && line.trim().equals("}")) {
+                    inDependencies = false;
+                }
+            }
+
+            Files.write(Paths.get(GRADLE_FILE), newLines); ///////////////////
+            for (String pkg : pkgs) {
+                if (existingPackages.contains(pkg)) {
+                    System.out.println("Install Fail: package already exists -> " + pkg);
+                } else {
+                    System.out.println("Install Success: " + pkg + ":" + version);
+                }
+            }
+
+        } catch (IOException e) {
+            System.out.println("build.gradle processing error: " + e.getMessage());
+        }
+    }
+
+    public void updateDependency(String[] pkgs, String version) { ///////////////////
+        try {
+            List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
+            List<String> newLines = new ArrayList<>();
+            Set<String> updatedPkgs = new HashSet<>(); ///////////////////
+            Set<String> skippedPkgs = new HashSet<>(); ///////////////////
+
+            for (String line : lines) {
+                boolean matched = false;
+                for (String pkg : pkgs) {
+                    Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + "):(.+?)\\1"); ///////////////////
+                    Matcher matcher = pattern.matcher(line);
+                    if (matcher.find()) {
+                        matched = true;
+                        String currentVersion = matcher.group(3);
+                        if (currentVersion.equals(version)) {
+                            skippedPkgs.add(pkg); ///////////////////
+                            newLines.add(line);
+                        } else {
+                            newLines.add(matcher.replaceAll("'" + pkg + ":" + version + "'")); ///////////////////
+                            updatedPkgs.add(pkg); ///////////////////
+                        }
+                        break; // Stop checking other pkgs for this line
+                    }
+                }
+                if (!matched) {
+                    newLines.add(line);
+                }
+            }
+
+            Files.write(Paths.get(GRADLE_FILE), newLines); ///////////////////
+            for (String pkg : pkgs) {
+                if (updatedPkgs.contains(pkg)) {
+                    System.out.println("Update Success: " + pkg + ":" + version);
+                } else if (skippedPkgs.contains(pkg)) {
+                    System.out.println("Update Fail: already latest version -> " + pkg);
+                } else {
+                    System.out.println("Update Fail: package to update not found -> " + pkg);
+                }
+            }
+
+        } catch (IOException e) {
+            System.err.println("build.gradle processing error: " + e.getMessage());
+        }
+    }
+
+    public void removeDependency(String[] pkgs) { ///////////////////
+        try {
+            List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
+            List<String> newLines = new ArrayList<>();
+            Set<String> removedPkgs = new HashSet<>(); ///////////////////
+
+            for (String line : lines) {
+                boolean matched = false;
+                for (String pkg : pkgs) {
+                    if (line.contains(pkg + ":")) { ///////////////////
+                        removedPkgs.add(pkg); ///////////////////
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    newLines.add(line);
+                }
+            }
+
+            Files.write(Paths.get(GRADLE_FILE), newLines); ///////////////////
+            for (String pkg : pkgs) {
+                if (removedPkgs.contains(pkg)) {
+                    System.out.println("Delete Success: " + pkg);
+                } else {
+                    System.out.println("Delete Fail: package to remove not found -> " + pkg);
+                }
+            }
+
+        } catch (IOException e) {
+            System.err.println("build.gradle processing error: " + e.getMessage());
+        }
+    }
+
     public void addDependency(String pkg, String version) {
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
