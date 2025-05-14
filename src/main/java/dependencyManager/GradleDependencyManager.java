@@ -52,7 +52,7 @@ public class GradleDependencyManager implements DependencyManagementApi {
         }
     }
 
-    public void updateDependency(String[] pkgs, String version) { ///////////////////
+    public void updateDependency(String[] pkgs, String[] versions) { ///////////////////
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
             List<String> newLines = new ArrayList<>();
@@ -61,18 +61,18 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
             for (String line : lines) {
                 boolean matched = false;
-                for (String pkg : pkgs) {
-                    Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + "):(.+?)\\1"); ///////////////////
+                for (int i = 0; i < pkgs.length; i++) {
+                    Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkgs[i]) + "):(.+?)\\1"); ///////////////////
                     Matcher matcher = pattern.matcher(line);
                     if (matcher.find()) {
                         matched = true;
                         String currentVersion = matcher.group(3);
-                        if (currentVersion.equals(version)) {
-                            skippedPkgs.add(pkg); ///////////////////
+                        if (currentVersion.equals(versions[i])) {
+                            skippedPkgs.add(pkgs[i]); ///////////////////
                             newLines.add(line);
                         } else {
-                            newLines.add(matcher.replaceAll("'" + pkg + ":" + version + "'")); ///////////////////
-                            updatedPkgs.add(pkg); ///////////////////
+                            newLines.add(matcher.replaceAll("'" + pkgs[i] + ":" + versions[i] + "'")); ///////////////////
+                            updatedPkgs.add(pkgs[i]); ///////////////////
                         }
                         break; // Stop checking other pkgs for this line
                     }
@@ -83,13 +83,13 @@ public class GradleDependencyManager implements DependencyManagementApi {
             }
 
             Files.write(Paths.get(GRADLE_FILE), newLines); ///////////////////
-            for (String pkg : pkgs) {
-                if (updatedPkgs.contains(pkg)) {
-                    System.out.println("Update Success: " + pkg + ":" + version);
-                } else if (skippedPkgs.contains(pkg)) {
-                    System.out.println("Update Fail: already latest version -> " + pkg);
+            for (int i = 0; i < pkgs.length; i++) {
+                if (updatedPkgs.contains(pkgs[i])) {
+                    System.out.println("Update Success: " + pkgs[i] + ":" + versions[i]);
+                } else if (skippedPkgs.contains(pkgs[i])) {
+                    System.out.println("Update Fail: already latest version -> " + pkgs[i]);
                 } else {
-                    System.out.println("Update Fail: package to update not found -> " + pkg);
+                    System.out.println("Update Fail: package to update not found -> " + pkgs[i]);
                 }
             }
 

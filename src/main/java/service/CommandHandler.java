@@ -178,19 +178,24 @@ public class CommandHandler {
         dependencyManager.refreshDependencies();
     }
 
-    public void update(String pkg) {
-        if (pkg == null) {
+    public void update(String[] pkgs) {
+        if (pkgs == null) {
             System.out.println("Please specify a package name.");
             return;
         }
 
-        String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
-        if (latestVersion == null) {
-            System.out.println("Package not found: " + pkg);
-            return;
+        String[] latestVersions = mavenCentralSearcher.getLatestVersions(pkgs);
+        for(int i = 0; i < latestVersions.length; i++) {
+            if (latestVersions[i] != null) {
+                break;
+            }
+            if(i == latestVersions.length-1) {
+                System.out.println("package not found.");
+                return;
+            }
         }
 
-        dependencyManager.updateDependency(pkg, latestVersion);
+        dependencyManager.updateDependency(pkgs, latestVersions);
         dependencyManager.refreshDependencies();
     }
 
