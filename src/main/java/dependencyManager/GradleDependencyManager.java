@@ -8,7 +8,7 @@ import java.util.regex.*;
 public class GradleDependencyManager implements DependencyManagementApi {
     private static final String GRADLE_FILE = "build.gradle";
 
-    public void addDependency(String[] pkgs, String version) { ///////////////////
+    public void addDependency(String[] pkgs, String[] versions) { ///////////////////
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
             boolean inDependencies = false;
@@ -25,9 +25,9 @@ public class GradleDependencyManager implements DependencyManagementApi {
 
                 newLines.add(line);
                 if (line.trim().equals("dependencies {")) {
-                    for (String pkg : pkgs) {
-                        if (!existingPackages.contains(pkg)) {
-                            newLines.add("    implementation '" + pkg + ":" + version + "'"); ///////////////////
+                    for (int i = 0; i < pkgs.length; i++) {
+                        if (!existingPackages.contains(pkgs[i])) {
+                            newLines.add("    implementation '" + pkgs[i] + ":" + versions[i] + "'"); ///////////////////
                         }
                     }
                     inDependencies = true;
@@ -39,11 +39,11 @@ public class GradleDependencyManager implements DependencyManagementApi {
             }
 
             Files.write(Paths.get(GRADLE_FILE), newLines); ///////////////////
-            for (String pkg : pkgs) {
-                if (existingPackages.contains(pkg)) {
-                    System.out.println("Install Fail: package already exists -> " + pkg);
+            for (int i = 0; i < pkgs.length; i++) {
+                if (existingPackages.contains(pkgs[i])) {
+                    System.out.println("Install Fail: package already exists -> " + pkgs[i]);
                 } else {
-                    System.out.println("Install Success: " + pkg + ":" + version);
+                    System.out.println("Install Success: " + pkgs[i] + ":" + versions[i]);
                 }
             }
 

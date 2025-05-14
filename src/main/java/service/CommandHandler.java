@@ -97,7 +97,7 @@ public class CommandHandler {
                 init();
                 break;
             case "install":
-                install(packageName);
+                install(args);
                 break;
             case "update":
                 update(packageName);
@@ -157,19 +157,24 @@ public class CommandHandler {
         }
     }
 
-    public void install(String pkg) {
-        if (pkg == null) {
+    public void install(String[] pkgs) {
+        if (pkgs == null) {
             System.out.println("Please specify a package name.");
             return;
         }
 
-        String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
-        if (latestVersion == null) {
-            System.out.println("Install Fail: package not found: " + pkg);
-            return;
+        String[] latestVersions = mavenCentralSearcher.getLatestVersions(pkgs);
+        for(int i = 0; i < latestVersions.length; i++) {
+            if (latestVersions[i] != null) {
+                break;
+            }
+            if(i == latestVersions.length-1) {
+                System.out.println("Install Fail: package not found.");
+                return;
+            }
         }
 
-        dependencyManager.addDependency(pkg, latestVersion);
+        dependencyManager.addDependency(pkgs, latestVersions);
         dependencyManager.refreshDependencies();
     }
 
