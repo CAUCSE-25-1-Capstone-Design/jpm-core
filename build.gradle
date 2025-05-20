@@ -4,7 +4,6 @@ plugins {
 }
 
 group = 'org.jpm'
-version = '1.0'
 
 repositories {
     mavenCentral()

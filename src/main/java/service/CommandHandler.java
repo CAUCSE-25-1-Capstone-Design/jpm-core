@@ -126,6 +126,9 @@ public class CommandHandler {
             case "set":
                 set(args);
                 break;
+            case "getMetadata":
+                getMetadata();
+                break;
             default:
                 if(command.startsWith("\"")) {
                     // 자연어
@@ -309,6 +312,10 @@ public class CommandHandler {
             DebugPrinter.print("jpm is already initiated.");
             exit(0);
         }
+    }
+
+    public void getMetadata() {
+        System.out.println(metadataService.getMetadata().toString());
     }
 
 }
