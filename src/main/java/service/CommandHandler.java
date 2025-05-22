@@ -141,7 +141,7 @@ public class CommandHandler {
             case "set":
                 set(args);
                 break;
-            case "getMetadata":
+            case "getMeta":
                 getMetadata();
                 break;
             case "refresh":

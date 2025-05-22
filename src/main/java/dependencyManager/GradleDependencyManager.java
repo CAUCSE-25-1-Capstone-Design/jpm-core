@@ -62,12 +62,12 @@ public class GradleDependencyManager implements DependencyManagementApi {
             for (String line : lines) {
                 boolean matched = false;
                 for (int i = 0; i < pkgs.length; i++) {
-                    Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkgs[i]) + "):(.+?)\\1"); ///////////////////
+                    Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkgs[i]) + ")(?::(.+?))?\\1");
                     Matcher matcher = pattern.matcher(line);
                     if (matcher.find()) {
                         matched = true;
                         String currentVersion = matcher.group(3);
-                        if (currentVersion.equals(versions[i])) {
+                        if (currentVersion != null && currentVersion.equals(versions[i])) {
                             skippedPkgs.add(pkgs[i]); ///////////////////
                             newLines.add(line);
                         } else {
@@ -171,7 +171,8 @@ public class GradleDependencyManager implements DependencyManagementApi {
     public void updateDependency(String pkg, String version) {
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
-            Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + "):(.+?)\\1");
+//            Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + "):(.+?)\\1");
+            Pattern pattern = Pattern.compile("(['\"])(" + Pattern.quote(pkg) + ")(?::(.+?))?\\1");
 
             List<String> newLines = new ArrayList<>();
             boolean found = false;
@@ -180,7 +181,7 @@ public class GradleDependencyManager implements DependencyManagementApi {
                 Matcher matcher = pattern.matcher(line);
                 if (matcher.find()) {
                     String currentVersion = matcher.group(3);
-                    if (currentVersion.equals(version)) {
+                    if (currentVersion != null && currentVersion.equals(version)) {
                         System.out.println("Update Fail: already latest version");
                         return;
                     }
