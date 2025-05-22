@@ -129,6 +129,9 @@ public class CommandHandler {
             case "getMetadata":
                 getMetadata();
                 break;
+            case "refresh":
+                refreshDependencies();
+                break;
             default:
                 if(command.startsWith("\"")) {
                     // 자연어
@@ -181,6 +184,22 @@ public class CommandHandler {
         dependencyManager.refreshDependencies();
     }
 
+    public void install(String pkg) {
+        if (pkg == null) {
+            System.out.println("Please specify a package name.");
+            return;
+        }
+
+        String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
+
+        if (latestVersion == null) {
+            System.out.println("Install Fail: package not found.");
+            return;
+        }
+
+        dependencyManager.addDependency(pkg, latestVersion);
+    }
+
     public void update(String[] pkgs) {
         if (pkgs == null) {
             System.out.println("Please specify a package name.");
@@ -202,6 +221,22 @@ public class CommandHandler {
         dependencyManager.refreshDependencies();
     }
 
+    public void update(String pkg) {
+        if (pkg == null) {
+            System.out.println("Please specify a package name.");
+            return;
+        }
+
+        String latestVersion = mavenCentralSearcher.getLatestVersion(pkg);
+
+        if (latestVersion == null) {
+            System.out.println("Install Fail: package not found.");
+            return;
+        }
+
+        dependencyManager.updateDependency(pkg, latestVersion);
+    }
+
     public void list() {
         dependencyManager.listDependencies();
     }
@@ -213,6 +248,19 @@ public class CommandHandler {
         }
 
         dependencyManager.removeDependency(pkgs);
+        dependencyManager.refreshDependencies();
+    }
+
+    public void delete(String pkg) {
+        if (pkg == null) {
+            System.out.println("Please specify a package name.");
+            return;
+        }
+
+        dependencyManager.removeDependency(pkg);
+    }
+
+    public void refreshDependencies() {
         dependencyManager.refreshDependencies();
     }
 
