@@ -1,5 +1,7 @@
 package jpm.core;
 
+import service.MetadataService;
+
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 public class GradleApiAdaptor implements BuildApiAdaptor {
+
+    private MetadataService metadataService = MetadataService.getInstance();
+
     /**
      * 프로젝트 빌드 실행
      *
@@ -124,7 +129,7 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
         try {
             boolean isRunnable = hasApplicationPlugin();
             if(!isRunnable) {
-                System.out.println("Run Fail: application is not exist");
+                System.out.println("Run Fail: application does not exist");
                 return false;
             }
 
@@ -144,7 +149,9 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
                 new ProcessBuilder("chmod", "+x", gradleCommand).inheritIO().start().waitFor();
             }
 
-            StringBuilder commandBuilder = new StringBuilder(gradleCommand + " run");
+            StringBuilder commandBuilder = new StringBuilder();
+            commandBuilder.append("cmd /c start ");
+            commandBuilder.append(gradleCommand).append(" run");
             if (mainClass != null && !mainClass.isEmpty()) {
                 commandBuilder.append(" -PmainClass=").append(mainClass);
             }
@@ -156,11 +163,9 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
             }
 
             ProcessBuilder builder = new ProcessBuilder(commandBuilder.toString().split(" "));
-            builder.inheritIO();
-            Process process = builder.start();
-            int exitCode = process.waitFor();
+            builder.start();
 
-            return exitCode == 0;
+            return true;
         } catch (Exception e) {
             System.err.println("Run Fail: " + e.getMessage());
             return false;
