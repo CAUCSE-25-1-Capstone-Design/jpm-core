@@ -97,16 +97,31 @@ public class CommandHandler {
                 init();
                 break;
             case "install":
-                install(args);
+                if(args != null) {
+                    install(args[0]);
+                }
+                else {
+                    System.out.println("Please enter package name");
+                }
                 break;
             case "update":
-                update(args);
+                if(args != null) {
+                    update(args[0]);
+                }
+                else {
+                    System.out.println("Please enter package name");
+                }
                 break;
             case "list":
                 list();
                 break;
             case "delete":
-                delete(args);
+                if(args != null) {
+                    delete(args[0]);
+                }
+                else {
+                    System.out.println("Please enter package name");
+                }
                 break;
             case "build":
                 build();
@@ -120,7 +135,7 @@ public class CommandHandler {
             case "clean":
                 clean();
                 break;
-            case "--tool-version":
+            case "-version":
                 getToolVersion();
                 break;
             case "set":

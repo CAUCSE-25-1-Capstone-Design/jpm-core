@@ -207,7 +207,7 @@ public class GradleDependencyManager implements DependencyManagementApi {
     public void removeDependency(String pkg) {
         try {
             List<String> lines = Files.readAllLines(Paths.get(GRADLE_FILE));
-            Pattern pattern = Pattern.compile(".*" + Pattern.quote(pkg) + ":.*");
+            Pattern pattern = Pattern.compile(".*" + Pattern.quote(pkg) + ".*");
 
             List<String> newLines = new ArrayList<>();
             boolean removed = false;
