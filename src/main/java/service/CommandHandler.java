@@ -52,7 +52,6 @@ public class CommandHandler {
         return switch (buildToolType) {
             case GRADLE -> new GradleMetadataExtractor();
             case MAVEN -> new MavenMetadataExtractor();
-            // ANT, IDE_INTELLIJ, IDE_ECLIPSE, UNKNOWN -> not implemented yet
             default -> throw new IllegalArgumentException("Build tool " + buildToolType + " not implemented yet");
         };
     }
@@ -66,7 +65,6 @@ public class CommandHandler {
         return switch (buildToolType) {
             case GRADLE -> new GradleDependencyManager();
             // case MAVEN -> new MavenDependencyManager();
-            // case NONE -> new NoBuildToolDependencyManager(); needs implementation
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }
@@ -79,8 +77,7 @@ public class CommandHandler {
 
         return switch (buildToolType) {
             case GRADLE -> new GradleApiAdaptor();
-            // case MAVEN -> new MavenApiAdaptor(); needs implementation
-            // case NONE -> new NoBuildApiAdaptor(); needs implementation
+            // case MAVEN -> new MavenApiAdaptor();
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }
@@ -88,7 +85,6 @@ public class CommandHandler {
     public void executeCommand(String[] commandLine) {
         String command = commandLine[0];
         if(!command.equals("init")) validateInitiated();
-        String packageName = commandLine.length > 1 ? commandLine[1] : null;
 
         String[] args = commandLine.length > 1 ? Arrays.copyOfRange(commandLine, 1, commandLine.length) : null;
 
@@ -147,13 +143,6 @@ public class CommandHandler {
             case "refresh":
                 refreshDependencies();
                 break;
-            default:
-                if(command.startsWith("\"")) {
-                    // 자연어
-                    // 구현 필요
-                    // 세 번째 인자 packagename 바꿀 필요 있음
-                }
-                System.out.println("Unknown command: " + command);
         }
     }
     
@@ -178,27 +167,6 @@ public class CommandHandler {
         }
     }
 
-    public void install(String[] pkgs) {
-        if (pkgs == null) {
-            System.out.println("Please specify a package name.");
-            return;
-        }
-
-        String[] latestVersions = mavenCentralSearcher.getLatestVersions(pkgs);
-        for(int i = 0; i < latestVersions.length; i++) {
-            if (latestVersions[i] != null) {
-                break;
-            }
-            if(i == latestVersions.length-1) {
-                System.out.println("Install Fail: package not found.");
-                return;
-            }
-        }
-
-        dependencyManager.addDependency(pkgs, latestVersions);
-        dependencyManager.refreshDependencies();
-    }
-
     public void install(String pkg) {
         if (pkg == null) {
             System.out.println("Please specify a package name.");
@@ -213,27 +181,6 @@ public class CommandHandler {
         }
 
         dependencyManager.addDependency(pkg, latestVersion);
-    }
-
-    public void update(String[] pkgs) {
-        if (pkgs == null) {
-            System.out.println("Please specify a package name.");
-            return;
-        }
-
-        String[] latestVersions = mavenCentralSearcher.getLatestVersions(pkgs);
-        for(int i = 0; i < latestVersions.length; i++) {
-            if (latestVersions[i] != null) {
-                break;
-            }
-            if(i == latestVersions.length-1) {
-                System.out.println("package not found.");
-                return;
-            }
-        }
-
-        dependencyManager.updateDependency(pkgs, latestVersions);
-        dependencyManager.refreshDependencies();
     }
 
     public void update(String pkg) {
@@ -254,16 +201,6 @@ public class CommandHandler {
 
     public void list() {
         dependencyManager.listDependencies();
-    }
-
-    public void delete(String[] pkgs) {
-        if (pkgs == null) {
-            System.out.println("Please specify a package name.");
-            return;
-        }
-
-        dependencyManager.removeDependency(pkgs);
-        dependencyManager.refreshDependencies();
     }
 
     public void delete(String pkg) {

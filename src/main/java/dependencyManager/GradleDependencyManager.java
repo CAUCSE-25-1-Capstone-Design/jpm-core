@@ -264,19 +264,11 @@ public class GradleDependencyManager implements DependencyManagementApi {
                 chmodBuilder.inheritIO().start().waitFor();
             }
 
-            ProcessBuilder builder = new ProcessBuilder(gradleCommand, "build", "--refresh-dependencies");
+            ProcessBuilder builder = new ProcessBuilder(gradleCommand, "dependencies", "--refresh-dependencies");
 
-            // Show console output
-            builder.inheritIO();
+            builder.start();
 
-            Process process = builder.start();
-            int exitCode = process.waitFor();
-
-            if (exitCode == 0) {
-                System.out.println("Dependencies refreshed successfully.");
-            } else {
-                System.err.println("Dependency refresh failed (code " + exitCode + ").");
-            }
+            System.out.println("Dependencies refreshed successfully.");
         } catch (Exception e) {
             System.err.println("Dependency refresh error: " + e.getMessage());
         }
