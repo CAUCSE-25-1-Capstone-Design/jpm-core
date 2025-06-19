@@ -1,5 +1,6 @@
 package service.metadata.Extractor;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import entity.Dependency;
 import entity.ProjectMetadata;
 import enums.BuildToolType;
@@ -20,18 +21,14 @@ import javax.xml.xpath.XPathFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Maven 프로젝트의 메타데이터를 추출하는 클래스
- * pom.xml 파일을 파싱하여 정보를 추출합니다.
+ * pom.xml 파일을 파싱하여 정보를 추출
  */
 public class MavenMetadataExtractor implements MetadataExtractor {
 
-    /** TODO Maven 환경 하에서 테스트 필요 */
     @Override
     public ProjectMetadata extract(Path projectRoot) {
         Path pomFile = projectRoot.resolve("pom.xml");
@@ -43,7 +40,8 @@ public class MavenMetadataExtractor implements MetadataExtractor {
         try {
             // DOM 파서 설정
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(true); // 네임스페이스 인식 활성화
+//            factory.setNamespaceAware(true); // 네임스페이스 인식 활성화
+            factory.setNamespaceAware(false);
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document document = builder.parse(pomFile.toFile());
 
@@ -58,19 +56,27 @@ public class MavenMetadataExtractor implements MetadataExtractor {
             }
 
             String artifactId = getXPathValue(xpath, document, "/project/artifactId");
+            if (artifactId == null) {
+                artifactId = getXPathValue(xpath, document, "/project/parent/artifactId");
+            }
+
             String version = getXPathValue(xpath, document, "/project/version");
             if (version == null) {
                 // 부모로부터 상속된 경우
                 version = getXPathValue(xpath, document, "/project/parent/version");
             }
 
+            // Java 버전 추출 - properties에서 여러 패턴 시도
             String javaVersion = getXPathValue(xpath, document, "/project/properties/maven.compiler.source");
             if (javaVersion == null) {
                 javaVersion = getXPathValue(xpath, document, "/project/properties/java.version");
             }
             if (javaVersion == null) {
+                javaVersion = getXPathValue(xpath, document, "/project/properties/maven.compiler.target");
+            }
+            if (javaVersion == null) {
                 // 기본값 설정
-                javaVersion = "1.8"; // Java 8은 Maven 프로젝트에서 흔히 사용되는 버전
+                javaVersion = "1.8";
             }
 
             // 소스 및 출력 디렉토리 추출
@@ -137,7 +143,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * XPath를 사용하여 문서에서 텍스트 값을 추출합니다.
+     * XPath를 사용하여 문서에서 텍스트 값 추출
      */
     private String getXPathValue(XPath xpath, Document document, String expression) throws XPathExpressionException {
         Node node = (Node) xpath.evaluate(expression, document, XPathConstants.NODE);
@@ -145,7 +151,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 의존성 목록을 추출합니다.
+     * /project/dependencies/ 아래 의존성 목록 추출
      */
     private List<Dependency> extractDependencies(XPath xpath, Document document) throws XPathExpressionException {
         List<Dependency> dependencies = new ArrayList<>();
@@ -181,12 +187,11 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 커스텀 설정을 추출합니다 (properties 섹션 등).
+     * 커스텀 설정 추출 (properties 섹션)
      */
     private Map<String, String> extractCustomSettings(XPath xpath, Document document) throws XPathExpressionException {
         Map<String, String> customSettings = new HashMap<>();
 
-        // properties 섹션에서 설정 추출
         NodeList propertyNodes = (NodeList) xpath.evaluate("/project/properties/*", document, XPathConstants.NODESET);
 
         for (int i = 0; i < propertyNodes.getLength(); i++) {
@@ -198,7 +203,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 엘리먼트에서 자식 엘리먼트의 텍스트 내용을 가져옵니다.
+     * 엘리먼트에서 자식 엘리먼트의 텍스트 내용을 가져옴
      */
     private String getElementTextContent(Element parent, String childName) {
         NodeList nodes = parent.getElementsByTagName(childName);
@@ -206,5 +211,47 @@ public class MavenMetadataExtractor implements MetadataExtractor {
             return nodes.item(0).getTextContent().trim();
         }
         return null;
+    }
+
+    // 테스트 메서드
+    public static void main(String[] args) {
+        System.out.println("MavenMetadataExtractor test");
+        System.out.println("args = " + Arrays.toString(args));
+
+        MavenMetadataExtractor extractor = new MavenMetadataExtractor();
+        Path projectRoot = args.length > 0
+                ? Path.of(System.getProperty("user.dir")).resolve(args[0])
+                : Path.of(System.getProperty("user.dir"));
+
+        boolean isApplicable = extractor.isApplicable(projectRoot);
+        System.out.println("projectRoot: " + projectRoot);
+        System.out.println("isApplicable: " + isApplicable);
+
+        if (isApplicable) {
+            System.out.println("Extracting metadata...");
+            try {
+                ProjectMetadata metadata = extractor.extract(projectRoot);
+                System.out.println("=== extract complete ===");
+                System.out.println("Project Name: " + metadata.getProjectName());
+                System.out.println("Project Group: " + metadata.getProjectGroup());
+                System.out.println("Project Version: " + metadata.getProjectVersion());
+                System.out.println("Java Version: " + metadata.getJavaVersion());
+                System.out.println("Dependencies Count: " + metadata.getDependencies().size());
+
+                // 처음 몇 개 의존성 출력
+                System.out.println("=== First 5 Dependencies ===");
+                metadata.getDependencies().stream()
+                        .limit(5)
+                        .forEach(dep -> System.out.println("- " + dep.getGroupId() + ":" + dep.getArtifactId() +
+                                (dep.getVersion() != null ? ":" + dep.getVersion() : "")));
+
+                ObjectMapper mapper = new ObjectMapper();
+                Path testPath = projectRoot.resolve(".maven-metadata-test");
+                mapper.writeValue(testPath.toFile(), metadata);
+            } catch (Exception e) {
+                System.err.println("Error extracting metadata: " + e.getMessage());
+                e.printStackTrace();
+            }
+        }
     }
 }
