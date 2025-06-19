@@ -1,16 +1,471 @@
 package dependencyManager;
 
+import dev.DebugPrinter;
+import service.metadata.MetadataService;
+import service.packageCrawling.MavenCentralSearcher;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MavenDependencyManager implements DependencyManagementApi {
     private static final String MAVEN_FILE = "pom.xml";
     private static final Path MAVEN_PATH = Paths.get(MAVEN_FILE);
+    private static final String BACKUP_SUFFIX = ".jpm-backup";
 
-    public void addDependency(String pkg, String version) {}
-    public void updateDependency(String pkg, String version) {}
-    public void removeDependency(String pkg) {}
-    public void listDependencies() {}
-    public void refreshDependencies() {}
+    private final MavenCentralSearcher searcher = new MavenCentralSearcher();
+    private final MetadataService metadataService = MetadataService.getInstance();
 
+    /**
+     * 의존성 추가
+     * @param pkg 패키지 좌표 (groupId:artifactId)
+     * @param version 버전 (null이면 최신 버전 자동 검색)
+     */
+    @Override
+    public void addDependency(String pkg, String version) {
+        try {
+            // 버전이 지정되지 않았으면 최신 버전 검색
+            if (version == null) {
+                version = searcher.getLatestVersion(pkg);
+                if (version == null) {
+                    System.out.println("Install Fail: package not found.");
+                    return;
+                }
+            }
+            createBackup(); // pom.xml 백업 생성 -> pom.xml 잘못 변형하는 경우 롤백용
+            String pomContent = Files.readString(MAVEN_PATH); // pom.xml 읽기
+
+            // 프로젝트 레벨 dependencies 블록 찾기
+            DependenciesBlock block = findProjectDependenciesBlock(pomContent);
+            if (block == null) {
+                DebugPrinter.print("Install Fail: <dependencies> block not found in pom.xml");
+                return;
+            }
+
+            // 중복 체크
+            if (isDependencyExists(block.content, pkg)) {
+                DebugPrinter.print("Install Fail: package already exist.");
+                return;
+            }
+
+            // 새 dependency XML 생성
+            String newDependency = generateDependencyXml(pkg, version, block.indentation);
+
+            // dependencies 블록 업데이트
+            String newBlockContent = block.content + newDependency;
+            String newPomContent = pomContent.substring(0, block.contentStart) +
+                    newBlockContent +
+                    pomContent.substring(block.contentEnd);
+
+            // 파일 저장
+            Files.writeString(MAVEN_PATH, newPomContent);
+
+            // Maven 검증 및 의존성 다운로드
+            if (validateAndResolve()) {
+                System.out.println("Install Success: " + pkg + ":" + version);
+                // TODO: MetadataService에 의존성 정보 업데이트
+                deleteBackup();
+            } else {
+                restoreFromBackup();
+                System.out.println("Install Fail: Maven validation for pom.xml failed");
+            }
+
+        } catch (Exception e) {
+            restoreFromBackup();
+            DebugPrinter.print("pom.xml processing error: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    /**
+     * 의존성 업데이트
+     */
+    @Override
+    public void updateDependency(String pkg, String version) {
+        try {
+            // 최신 버전 검색
+            if (version == null) {
+                version = searcher.getLatestVersion(pkg);
+                if (version == null) {
+                    System.out.println("Update Fail: package not found.");
+                    return;
+                }
+            }
+
+            createBackup();
+            String pomContent = Files.readString(MAVEN_PATH);
+
+            DependenciesBlock block = findProjectDependenciesBlock(pomContent);
+            if (block == null) {
+                System.out.println("Update Fail: <dependencies> block not found");
+                return;
+            }
+
+            // 기존 의존성 찾기 및 업데이트
+            String[] parts = pkg.split(":");
+            if (parts.length != 2) {
+                System.out.println("Update Fail: invalid package format. Use groupId:artifactId");
+                return;
+            }
+
+            String groupId = parts[0];
+            String artifactId = parts[1];
+
+            // 기존 dependency 패턴 찾기
+            Pattern dependencyPattern = Pattern.compile(
+                    "(<dependency>\\s*\\n\\s*<groupId>" + Pattern.quote(groupId) + "</groupId>\\s*\\n\\s*" +
+                            "<artifactId>" + Pattern.quote(artifactId) + "</artifactId>\\s*\\n\\s*" +
+                            "<version>)[^<]+(</version>\\s*\\n\\s*</dependency>)",
+                    Pattern.DOTALL
+            );
+
+            Matcher matcher = dependencyPattern.matcher(block.content);
+            if (!matcher.find()) {
+                System.out.println("Update Fail: package to update not found.");
+                return;
+            }
+
+            // 현재 버전 확인
+            String currentVersionPattern = "<version>([^<]+)</version>";
+            Pattern versionPattern = Pattern.compile(currentVersionPattern);
+            Matcher versionMatcher = versionPattern.matcher(matcher.group(0));
+
+            if (versionMatcher.find() && versionMatcher.group(1).equals(version)) {
+                System.out.println("Update Fail: already latest version");
+                return;
+            }
+
+            // 버전 업데이트
+            String updatedDependency = matcher.group(1) + version + matcher.group(2);
+            String newBlockContent = block.content.replace(matcher.group(0), updatedDependency);
+
+            String newPomContent = pomContent.substring(0, block.contentStart) +
+                    newBlockContent +
+                    pomContent.substring(block.contentEnd);
+
+            Files.writeString(MAVEN_PATH, newPomContent);
+
+            if (validateAndResolve()) {
+                System.out.println("Update Success: " + pkg + ":" + version);
+                deleteBackup();
+            } else {
+                restoreFromBackup();
+                System.out.println("Update Fail: Maven validation failed");
+            }
+
+        } catch (Exception e) {
+            restoreFromBackup();
+            DebugPrinter.print("pom.xml processing error: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    /**
+     * 의존성 제거
+     */
+    @Override
+    public void removeDependency(String pkg) {
+        try {
+            createBackup();
+            String pomContent = Files.readString(MAVEN_PATH);
+
+            DependenciesBlock block = findProjectDependenciesBlock(pomContent);
+            if (block == null) {
+                System.out.println("Delete Fail: <dependencies> block not found");
+                return;
+            }
+
+            String[] parts = pkg.split(":");
+            if (parts.length != 2) {
+                System.out.println("Delete Fail: invalid package format. Use groupId:artifactId");
+                return;
+            }
+
+            String groupId = parts[0];
+            String artifactId = parts[1];
+
+            // dependency 제거 패턴
+            Pattern dependencyPattern = Pattern.compile(
+                    "\\s*<dependency>\\s*\\n\\s*<groupId>" + Pattern.quote(groupId) + "</groupId>\\s*\\n\\s*" +
+                            "<artifactId>" + Pattern.quote(artifactId) + "</artifactId>\\s*\\n\\s*" +
+                            "<version>[^<]+</version>\\s*\\n\\s*</dependency>\\s*\\n?",
+                    Pattern.DOTALL
+            );
+
+            Matcher matcher = dependencyPattern.matcher(block.content);
+            if (!matcher.find()) {
+                System.out.println("Delete Fail: package to remove not found.");
+                return;
+            }
+
+            String newBlockContent = block.content.replace(matcher.group(0), "");
+            String newPomContent = pomContent.substring(0, block.contentStart) +
+                    newBlockContent +
+                    pomContent.substring(block.contentEnd);
+
+            Files.writeString(MAVEN_PATH, newPomContent);
+
+            if (validateAndResolve()) {
+                System.out.println("Delete Success: " + pkg);
+                deleteBackup();
+            } else {
+                restoreFromBackup();
+                System.out.println("Delete Fail: Maven validation failed");
+            }
+
+        } catch (Exception e) {
+            restoreFromBackup();
+            DebugPrinter.print("pom.xml processing error: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    /**
+     * 의존성 목록 출력
+     */
+    @Override
+    public void listDependencies() {
+        try {
+            String pomContent = Files.readString(MAVEN_PATH);
+            DependenciesBlock block = findProjectDependenciesBlock(pomContent);
+
+            if (block == null) {
+                System.out.println("=== Current dependencies ===");
+                System.out.println("No dependencies found");
+                return;
+            }
+
+            System.out.println("=== Current dependencies ===");
+
+            // dependency 패턴으로 모든 의존성 찾기
+            Pattern dependencyPattern = Pattern.compile(
+                    "<dependency>\\s*\\n\\s*<groupId>([^<]+)</groupId>\\s*\\n\\s*" +
+                            "<artifactId>([^<]+)</artifactId>\\s*\\n\\s*" +
+                            "<version>([^<]+)</version>\\s*\\n\\s*</dependency>",
+                    Pattern.DOTALL
+            );
+
+            Matcher matcher = dependencyPattern.matcher(block.content);
+            while (matcher.find()) {
+                String groupId = matcher.group(1);
+                String artifactId = matcher.group(2);
+                String version = matcher.group(3);
+                System.out.println(" - " + groupId + ":" + artifactId + ":" + version);
+            }
+
+        } catch (IOException e) {
+            DebugPrinter.print("pom.xml read error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 의존성 새로고침
+     */
+    @Override
+    public void refreshDependencies() {
+        try {
+            String mvnCommand = getMavenCommand();
+
+            ProcessBuilder builder = new ProcessBuilder(mvnCommand, "dependency:resolve", "--refresh-dependencies");
+            builder.inheritIO();
+            Process process = builder.start();
+            int exitCode = process.waitFor();
+
+            if (exitCode == 0) {
+                System.out.println("Dependencies refreshed successfully.");
+            } else {
+                System.out.println("Dependency refresh failed.");
+            }
+
+        } catch (Exception e) {
+            DebugPrinter.print("Dependency refresh error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 프로젝트 레벨의 dependencies 블록 찾기
+     */
+    private DependenciesBlock findProjectDependenciesBlock(String pomContent) {
+        // <project> 직하위 <dependencies> 블록만 찾기
+        Pattern pattern = Pattern.compile(
+                "(<dependencies>)\\s*\\n(.*?)\\n\\s*(</dependencies>)",
+                Pattern.DOTALL
+        );
+
+        Matcher matcher = pattern.matcher(pomContent);
+        while (matcher.find()) {
+            int start = matcher.start();
+
+            // 이 dependencies가 project 직하위인지 확인 (plugin 내부가 아닌지)
+            String beforeDeps = pomContent.substring(0, start);
+            int lastPluginStart = beforeDeps.lastIndexOf("<plugin>");
+            int lastPluginEnd = beforeDeps.lastIndexOf("</plugin>");
+
+            // plugin 블록 안에 있지 않다면 프로젝트 레벨 dependencies
+            if (lastPluginEnd > lastPluginStart) {
+                String content = matcher.group(2);
+                String indentation = extractIndentation(content);
+
+                return new DependenciesBlock(
+                        matcher.start(2),  // content 시작점
+                        matcher.end(2),    // content 끝점
+                        content,
+                        indentation
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 기존 들여쓰기 패턴 추출
+     */
+    private String extractIndentation(String dependenciesContent) {
+        Pattern pattern = Pattern.compile("^(\\s+)<", Pattern.MULTILINE);
+        Matcher matcher = pattern.matcher(dependenciesContent);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return "        "; // 기본 8칸 들여쓰기
+    }
+
+    /**
+     * 의존성 존재 여부 확인
+     */
+    private boolean isDependencyExists(String dependenciesContent, String pkg) {
+        String[] parts = pkg.split(":");
+        if (parts.length != 2) return false;
+
+        String groupId = parts[0];
+        String artifactId = parts[1];
+
+        Pattern pattern = Pattern.compile(
+                "<groupId>" + Pattern.quote(groupId) + "</groupId>\\s*\\n\\s*" +
+                        "<artifactId>" + Pattern.quote(artifactId) + "</artifactId>",
+                Pattern.DOTALL
+        );
+
+        return pattern.matcher(dependenciesContent).find();
+    }
+
+    /**
+     * dependency XML 생성
+     */
+    private String generateDependencyXml(String pkg, String version, String indentation) {
+        String[] parts = pkg.split(":");
+        String groupId = parts[0];
+        String artifactId = parts[1];
+
+        return String.format("""
+                        %s<dependency>
+                        %s    <groupId>%s</groupId>
+                        %s    <artifactId>%s</artifactId>
+                        %s    <version>%s</version>
+                        %s</dependency>
+                        """,
+                indentation, indentation, groupId,
+                indentation, artifactId,
+                indentation, version,
+                indentation);
+    }
+
+    /**
+     * Maven 명령어 결정 (maven wrapper 우선 -> mvn 명령어 그 다음)
+     */
+    private String getMavenCommand() {
+        String os = System.getProperty("os.name").toLowerCase();
+        boolean isWindows = os.contains("win");
+
+        String wrapperCommand = isWindows ? "mvnw.cmd" : "./mvnw";
+        File wrapperFile = new File(wrapperCommand);
+
+        if (wrapperFile.exists()) {
+            if (!isWindows && !wrapperFile.canExecute()) {
+                try {
+                    ProcessBuilder chmodBuilder = new ProcessBuilder("chmod", "+x", wrapperCommand);
+                    chmodBuilder.inheritIO().start().waitFor();
+                } catch (Exception e) {
+                    DebugPrinter.debug("Failed to set execute permission: " + e.getMessage());
+                }
+            }
+            return wrapperCommand;
+        }
+
+        return "mvn";
+    }
+
+    /**
+     * Maven 검증 및 의존성 다운로드
+     */
+    private boolean validateAndResolve() {
+        try {
+            String mvnCommand = getMavenCommand();
+
+            // 1. 검증
+            ProcessBuilder validateBuilder = new ProcessBuilder(mvnCommand, "validate");
+            Process validateProcess = validateBuilder.start();
+            if (validateProcess.waitFor() != 0) {
+                return false;
+            }
+
+            // 2. 의존성 다운로드
+            ProcessBuilder resolveBuilder = new ProcessBuilder(mvnCommand, "dependency:resolve");
+            Process resolveProcess = resolveBuilder.start();
+            return resolveProcess.waitFor() == 0;
+
+        } catch (Exception e) {
+            DebugPrinter.debug("Maven validation/resolve failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 백업 파일 생성
+     */
+    private void createBackup() throws IOException {
+        Path backupPath = Paths.get(MAVEN_FILE + BACKUP_SUFFIX);
+        Files.copy(MAVEN_PATH, backupPath, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /**
+     * 백업에서 복원
+     */
+    private void restoreFromBackup() {
+        try {
+            Path backupPath = Paths.get(MAVEN_FILE + BACKUP_SUFFIX);
+            if (Files.exists(backupPath)) {
+                Files.move(backupPath, MAVEN_PATH, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            DebugPrinter.print("Failed to restore from backup: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 백업 파일 삭제
+     */
+    private void deleteBackup() {
+        try {
+            Path backupPath = Paths.get(MAVEN_FILE + BACKUP_SUFFIX);
+            Files.deleteIfExists(backupPath);
+        } catch (IOException e) {
+            DebugPrinter.debug("Failed to delete backup: " + e.getMessage());
+        }
+    }
+
+        /**
+         * Dependencies 블록 정보를 담는 내부 클래스
+         *
+         * @param contentStart <dependencies> 태그 다음 위치
+         * @param contentEnd   </dependencies> 태그 이전 위치
+         * @param content      블록 내부 내용
+         * @param indentation  들여쓰기 패턴
+         */
+        private record DependenciesBlock(int contentStart, int contentEnd, String content, String indentation) {}
 }
