@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Stack;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,19 +38,23 @@ public class MavenDependencyManager implements DependencyManagementApi {
                     return;
                 }
             }
-            createBackup(); // pom.xml 백업 생성 -> pom.xml 잘못 변형하는 경우 롤백용
-            String pomContent = Files.readString(MAVEN_PATH); // pom.xml 읽기
+
+            // pom.xml 백업 생성
+            createBackup();
+
+            // pom.xml 읽기
+            String pomContent = Files.readString(MAVEN_PATH);
 
             // 프로젝트 레벨 dependencies 블록 찾기
             DependenciesBlock block = findProjectDependenciesBlock(pomContent);
             if (block == null) {
-                DebugPrinter.print("Install Fail: <dependencies> block not found in pom.xml");
+                System.out.println("Install Fail: <dependencies> block not found in pom.xml");
                 return;
             }
 
             // 중복 체크
             if (isDependencyExists(block.content, pkg)) {
-                DebugPrinter.print("Install Fail: package already exist.");
+                System.out.println("Install Fail: package already exist.");
                 return;
             }
 
@@ -72,7 +77,7 @@ public class MavenDependencyManager implements DependencyManagementApi {
                 deleteBackup();
             } else {
                 restoreFromBackup();
-                System.out.println("Install Fail: Maven validation for pom.xml failed");
+                System.out.println("Install Fail: Maven validation failed");
             }
 
         } catch (Exception e) {
@@ -288,36 +293,83 @@ public class MavenDependencyManager implements DependencyManagementApi {
     }
 
     /**
-     * 프로젝트 레벨의 dependencies 블록 찾기
+     * 프로젝트 레벨의 dependencies 블록 찾기 (스택 기반 XML 파싱)
      */
     private DependenciesBlock findProjectDependenciesBlock(String pomContent) {
-        // <project> 직하위 <dependencies> 블록만 찾기
-        Pattern pattern = Pattern.compile(
-                "(<dependencies>)\\s*\\n(.*?)\\n\\s*(</dependencies>)",
-                Pattern.DOTALL
-        );
+        Stack<String> tagStack = new Stack<>();
 
-        Matcher matcher = pattern.matcher(pomContent);
-        while (matcher.find()) {
-            int start = matcher.start();
+        // XML 태그를 순차적으로 파싱하면서 dependencies 위치 추적
+        Pattern tagPattern = Pattern.compile("<(/?)([^>\\s]+)[^>]*>");
+        Matcher tagMatcher = tagPattern.matcher(pomContent);
 
-            // 이 dependencies가 project 직하위인지 확인 (plugin 내부가 아닌지)
-            String beforeDeps = pomContent.substring(0, start);
-            int lastPluginStart = beforeDeps.lastIndexOf("<plugin>");
-            int lastPluginEnd = beforeDeps.lastIndexOf("</plugin>");
+        while (tagMatcher.find()) {
+            String tagName = tagMatcher.group(2);
+            boolean isClosingTag = !tagMatcher.group(1).isEmpty();
+            boolean isSelfClosing = tagMatcher.group(0).endsWith("/>");
 
-            // plugin 블록 안에 있지 않다면 프로젝트 레벨 dependencies
-            if (lastPluginEnd > lastPluginStart) {
-                String content = matcher.group(2);
-                String indentation = extractIndentation(content);
+            if (isClosingTag) {
+                // 닫는 태그: 스택에서 제거
+                if (!tagStack.isEmpty() && tagStack.peek().equals(tagName)) {
+                    tagStack.pop();
+                }
+            } else if (!isSelfClosing) {
+                // 여는 태그: 스택에 추가
+                tagStack.push(tagName);
 
-                return new DependenciesBlock(
-                        matcher.start(2),  // content 시작점
-                        matcher.end(2),    // content 끝점
-                        content,
-                        indentation
-                );
+                // dependencies 태그를 발견했을 때
+                if ("dependencies".equals(tagName)) {
+                    // 현재 컨텍스트가 프로젝트 레벨인지 확인
+                    if (isProjectLevelContext(tagStack)) {
+                        // dependencies 블록 내용 추출
+                        return extractDependenciesBlock(pomContent, tagMatcher.end());
+                    }
+                }
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * 현재 태그 스택이 프로젝트 레벨 dependencies 컨텍스트인지 확인
+     */
+    private boolean isProjectLevelContext(Stack<String> tagStack) {
+        // project 태그가 있어야 하고
+        if (!tagStack.contains("project")) {
+            return false;
+        }
+
+        // plugin, dependencyManagement, pluginManagement 컨텍스트가 아니어야 함
+        return !tagStack.contains("plugin") &&
+                !tagStack.contains("dependencyManagement") &&
+                !tagStack.contains("pluginManagement");
+    }
+
+    /**
+     * dependencies 블록의 내용과 위치 정보 추출
+     */
+    private DependenciesBlock extractDependenciesBlock(String pomContent, int dependenciesStart) {
+        // dependencies 태그 이후부터 </dependencies> 태그까지 찾기
+        Pattern endPattern = Pattern.compile("\\n\\s*(</dependencies>)");
+        Matcher endMatcher = endPattern.matcher(pomContent);
+
+        if (endMatcher.find(dependenciesStart)) {
+            int contentStart = dependenciesStart;
+            int contentEnd = endMatcher.start();
+
+            // dependencies 블록 내용 추출 (태그 제외)
+            String content = pomContent.substring(contentStart, contentEnd);
+
+            // 첫 번째 줄바꿈 제거 (dependencies 태그 바로 다음)
+            if (content.startsWith("\n")) {
+                content = content.substring(1);
+                contentStart++;
+            }
+
+            // 들여쓰기 패턴 추출
+            String indentation = extractIndentation(content);
+
+            return new DependenciesBlock(contentStart, contentEnd, content, indentation);
         }
 
         return null;
@@ -376,7 +428,7 @@ public class MavenDependencyManager implements DependencyManagementApi {
     }
 
     /**
-     * Maven 명령어 결정 (maven wrapper 우선 -> mvn 명령어 그 다음)
+     * Maven 명령어 결정 (`./mvnw` or `mvnw.cmd` or `mvn`)
      */
     private String getMavenCommand() {
         String os = System.getProperty("os.name").toLowerCase();
@@ -459,13 +511,13 @@ public class MavenDependencyManager implements DependencyManagementApi {
         }
     }
 
-        /**
-         * Dependencies 블록 정보를 담는 내부 클래스
-         *
-         * @param contentStart <dependencies> 태그 다음 위치
-         * @param contentEnd   </dependencies> 태그 이전 위치
-         * @param content      블록 내부 내용
-         * @param indentation  들여쓰기 패턴
-         */
-        private record DependenciesBlock(int contentStart, int contentEnd, String content, String indentation) {}
+    /**
+     * Dependencies 블록 정보를 담는 내부 클래스
+     *
+     * @param contentStart <dependencies> 태그 다음 위치
+     * @param contentEnd   </dependencies> 태그 이전 위치
+     * @param content      블록 내부 내용
+     * @param indentation  들여쓰기 패턴
+     */
+        private record DependenciesBlock(int contentStart, int contentEnd, String content, String indentation) { }
 }
