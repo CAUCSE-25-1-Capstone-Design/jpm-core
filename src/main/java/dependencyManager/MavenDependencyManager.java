@@ -1,6 +1,8 @@
 package dependencyManager;
 
 import dev.DebugPrinter;
+import entity.Dependency;
+import entity.ProjectMetadata;
 import service.metadata.MetadataService;
 import service.packageCrawling.MavenCentralSearcher;
 
@@ -73,7 +75,10 @@ public class MavenDependencyManager implements DependencyManagementApi {
             // Maven 검증 및 의존성 다운로드
             if (validateAndResolve()) {
                 System.out.println("Install Success: " + pkg + ":" + version);
-                // TODO: MetadataService에 의존성 정보 업데이트
+
+                // 메타데이터 업데이트
+                updateMetadataAfterAdd(pkg, version);
+
                 deleteBackup();
             } else {
                 restoreFromBackup();
@@ -157,6 +162,7 @@ public class MavenDependencyManager implements DependencyManagementApi {
 
             if (validateAndResolve()) {
                 System.out.println("Update Success: " + pkg + ":" + version);
+                updateMetadataAfterUpdate(pkg, version); // 메타데이터 업데이트
                 deleteBackup();
             } else {
                 restoreFromBackup();
@@ -217,6 +223,7 @@ public class MavenDependencyManager implements DependencyManagementApi {
 
             if (validateAndResolve()) {
                 System.out.println("Delete Success: " + pkg);
+                updateMetadataAfterRemove(pkg); // 메타데이터 업데이트
                 deleteBackup();
             } else {
                 restoreFromBackup();
@@ -519,5 +526,105 @@ public class MavenDependencyManager implements DependencyManagementApi {
      * @param content      블록 내부 내용
      * @param indentation  들여쓰기 패턴
      */
-        private record DependenciesBlock(int contentStart, int contentEnd, String content, String indentation) { }
+    private record DependenciesBlock(int contentStart, int contentEnd, String content, String indentation) { }
+
+    /**
+     * 의존성 추가 후 메타데이터 업데이트
+     */
+    private void updateMetadataAfterAdd(String pkg, String version) {
+        try {
+            ProjectMetadata metadata = metadataService.getMetadata();
+            String[] parts = pkg.split(":");
+
+            if (parts.length == 2) {
+                Dependency newDep = Dependency.builder()
+                        .groupId(parts[0])
+                        .artifactId(parts[1])
+                        .version(version)
+                        .scope("compile")  // Maven 기본 scope
+                        .optional(false)
+                        .build();
+
+                metadata.getDependencies().add(newDep);
+                metadataService.setMetadata(metadata);
+                DebugPrinter.debug("Metadata updated: added " + pkg + ":" + version);
+            }
+
+        } catch (Exception e) {
+            DebugPrinter.debug("Failed to update metadata after add: " + e.getMessage());
+            // 메타데이터 업데이트 실패해도 pom.xml 변경은 유지
+        }
+    }
+
+    /**
+     * 의존성 업데이트 후 메타데이터 동기화
+     */
+    private void updateMetadataAfterUpdate(String pkg, String version) {
+        try {
+            ProjectMetadata metadata = metadataService.getMetadata();
+            String[] parts = pkg.split(":");
+
+            if (parts.length == 2) {
+                String groupId = parts[0];
+                String artifactId = parts[1];
+
+                // 기존 dependency 찾아서 버전 업데이트
+                metadata.getDependencies().stream()
+                        .filter(d -> groupId.equals(d.getGroupId()) && artifactId.equals(d.getArtifactId()))
+                        .findFirst()
+                        .ifPresentOrElse(
+                                dep -> {
+                                    dep.setVersion(version);
+                                    DebugPrinter.debug("Metadata updated: " + pkg + " version changed to " + version);
+                                },
+                                () -> {
+                                    // 메타데이터에 없으면 새로 추가 (pom.xml과 동기화)
+                                    Dependency newDep = Dependency.builder()
+                                            .groupId(groupId)
+                                            .artifactId(artifactId)
+                                            .version(version)
+                                            .scope("compile")
+                                            .optional(false)
+                                            .build();
+                                    metadata.getDependencies().add(newDep);
+                                    DebugPrinter.debug("Metadata updated: added missing " + pkg + ":" + version);
+                                }
+                        );
+
+                metadataService.setMetadata(metadata);
+            }
+
+        } catch (Exception e) {
+            DebugPrinter.debug("Failed to update metadata after update: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 의존성 제거 후 메타데이터 동기화
+     */
+    private void updateMetadataAfterRemove(String pkg) {
+        try {
+            ProjectMetadata metadata = metadataService.getMetadata();
+            String[] parts = pkg.split(":");
+
+            if (parts.length == 2) {
+                String groupId = parts[0];
+                String artifactId = parts[1];
+
+                // 해당 dependency 제거
+                boolean removed = metadata.getDependencies().removeIf(d ->
+                        groupId.equals(d.getGroupId()) && artifactId.equals(d.getArtifactId()));
+
+                if (removed) {
+                    metadataService.setMetadata(metadata);
+                    DebugPrinter.debug("Metadata updated: removed " + pkg);
+                } else {
+                    DebugPrinter.debug("Dependency not found in metadata: " + pkg);
+                }
+            }
+
+        } catch (Exception e) {
+            DebugPrinter.debug("Failed to update metadata after remove: " + e.getMessage());
+        }
+    }
 }
