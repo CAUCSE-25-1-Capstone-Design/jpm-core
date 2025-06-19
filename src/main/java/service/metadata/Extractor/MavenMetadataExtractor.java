@@ -11,8 +11,6 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-import javax.xml.XMLConstants;
-import javax.xml.namespace.NamespaceContext;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -27,7 +25,7 @@ import java.util.*;
 
 /**
  * Maven 프로젝트의 메타데이터를 추출하는 클래스
- * pom.xml 파일을 파싱하여 정보를 추출함
+ * pom.xml 파일을 파싱하여 정보를 추출
  */
 public class MavenMetadataExtractor implements MetadataExtractor {
 
@@ -145,7 +143,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * XPath를 사용하여 문서에서 텍스트 값을 추출합니다.
+     * XPath를 사용하여 문서에서 텍스트 값 추출
      */
     private String getXPathValue(XPath xpath, Document document, String expression) throws XPathExpressionException {
         Node node = (Node) xpath.evaluate(expression, document, XPathConstants.NODE);
@@ -153,7 +151,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 의존성 목록을 추출합니다.
+     * /project/dependencies/ 아래 의존성 목록 추출
      */
     private List<Dependency> extractDependencies(XPath xpath, Document document) throws XPathExpressionException {
         List<Dependency> dependencies = new ArrayList<>();
@@ -189,7 +187,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 커스텀 설정을 추출합니다 (properties 섹션 등).
+     * 커스텀 설정 추출 (properties 섹션)
      */
     private Map<String, String> extractCustomSettings(XPath xpath, Document document) throws XPathExpressionException {
         Map<String, String> customSettings = new HashMap<>();
@@ -205,7 +203,7 @@ public class MavenMetadataExtractor implements MetadataExtractor {
     }
 
     /**
-     * 엘리먼트에서 자식 엘리먼트의 텍스트 내용을 가져옵니다.
+     * 엘리먼트에서 자식 엘리먼트의 텍스트 내용을 가져옴
      */
     private String getElementTextContent(Element parent, String childName) {
         NodeList nodes = parent.getElementsByTagName(childName);
