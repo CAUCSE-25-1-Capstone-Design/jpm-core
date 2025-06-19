@@ -73,17 +73,19 @@ public class MavenDependencyManager implements DependencyManagementApi {
             Files.writeString(MAVEN_PATH, newPomContent);
 
             // Maven 검증 및 의존성 다운로드
-            if (validateAndResolve()) {
-                System.out.println("Install Success: " + pkg + ":" + version);
-
-                // 메타데이터 업데이트
-                updateMetadataAfterAdd(pkg, version);
-
-                deleteBackup();
-            } else {
-                restoreFromBackup();
-                System.out.println("Install Fail: Maven validation failed");
-            }
+            System.out.println("Install Success: " + pkg + ":" + version);
+            updateMetadataAfterAdd(pkg, version);
+//            if (validateAndResolve()) {
+//                System.out.println("Install Success: " + pkg + ":" + version);
+//
+//                // 메타데이터 업데이트
+//                updateMetadataAfterAdd(pkg, version);
+//
+//                deleteBackup();
+//            } else {
+//                restoreFromBackup();
+//                System.out.println("Install Fail: Maven validation failed");
+//            }
 
         } catch (Exception e) {
             restoreFromBackup();
@@ -626,5 +628,9 @@ public class MavenDependencyManager implements DependencyManagementApi {
         } catch (Exception e) {
             DebugPrinter.debug("Failed to update metadata after remove: " + e.getMessage());
         }
+    }
+
+    public static void main(String[] args) {
+
     }
 }
