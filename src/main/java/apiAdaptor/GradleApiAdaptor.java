@@ -312,38 +312,40 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
     public boolean setMainClass(String mainClass) {
 
         try {
-            String fileName = mainClass + ".java";
-            Path searchRoot = Paths.get("src/main/java");
-
             // 파일 경로 탐색 로직
-            if (Files.exists(searchRoot)) {
-                try {
+            if(mainClass.split("\\.").length == 1) {
+                String fileName = mainClass + ".java";
+                Path searchRoot = Paths.get("src/main/java");
 
-                    Path found;
-                    try(Stream<Path> stream = Files.walk(searchRoot)) {
-                        found = stream
-                                .filter(Files::isRegularFile)
-                                .filter(path -> path.getFileName().toString().equals(fileName))
-                                .findFirst()
-                                .orElse(null);
-                    }
+                if (Files.exists(searchRoot)) {
+                    try {
 
-                    if (found != null) {
-                        Path relativePath = searchRoot.relativize(found);
-                        mainClass = relativePath.toString()
-                                .replace(File.separatorChar, '.')
-                                .replaceAll("\\.java$", "");
-                    } else {
-                        System.err.println("Set mainClass Error: " + fileName + " not found under src/main/java");
+                        Path found;
+                        try (Stream<Path> stream = Files.walk(searchRoot)) {
+                            found = stream
+                                    .filter(Files::isRegularFile)
+                                    .filter(path -> path.getFileName().toString().equals(fileName))
+                                    .findFirst()
+                                    .orElse(null);
+                        }
+
+                        if (found != null) {
+                            Path relativePath = searchRoot.relativize(found);
+                            mainClass = relativePath.toString()
+                                    .replace(File.separatorChar, '.')
+                                    .replaceAll("\\.java$", "");
+                        } else {
+                            System.err.println("Set mainClass Error: " + fileName + " not found under src/main/java");
+                            return false;
+                        }
+                    } catch (IOException e) {
+                        System.err.println("File search error: " + e.getMessage());
                         return false;
                     }
-                } catch (IOException e) {
-                    System.err.println("File search error: " + e.getMessage());
+                } else {
+                    System.err.println("Set mainClass Error: src/main/java directory not found.");
                     return false;
                 }
-            } else {
-                System.err.println("Set mainClass Error: src/main/java directory not found.");
-                return false;
             }
 
 
