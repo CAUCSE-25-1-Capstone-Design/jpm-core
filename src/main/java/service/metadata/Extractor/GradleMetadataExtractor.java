@@ -1,9 +1,9 @@
-package jpm.core.metadata;
+package service.metadata.Extractor;
 
-import jpm.entity.Dependency;
-import jpm.entity.ProjectMetadata;
-import jpm.enums.BuildToolType;
-import jpm.util.DebugPrinter;
+import entity.Dependency;
+import entity.ProjectMetadata;
+import enums.BuildToolType;
+import dev.DebugPrinter;
 
 import org.gradle.tooling.GradleConnector;
 import org.gradle.tooling.ProjectConnection;

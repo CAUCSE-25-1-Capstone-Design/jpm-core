@@ -1,6 +1,6 @@
-package jpm.entity;
+package entity;
 
-import jpm.enums.BuildToolType;
+import enums.BuildToolType;
 import lombok.*;
 
 import java.nio.file.Path;

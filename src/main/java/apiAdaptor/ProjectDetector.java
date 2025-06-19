@@ -1,8 +1,8 @@
-package jpm.core;
+package apiAdaptor;
 
 
-import jpm.enums.BuildToolType;
-import jpm.util.DebugPrinter;
+import enums.BuildToolType;
+import dev.DebugPrinter;
 
 import java.io.File;
 import java.nio.file.Paths;

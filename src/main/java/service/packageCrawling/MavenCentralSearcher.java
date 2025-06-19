@@ -1,4 +1,4 @@
-package repository;
+package service.packageCrawling;
 
 import java.io.*;
 import java.net.*;

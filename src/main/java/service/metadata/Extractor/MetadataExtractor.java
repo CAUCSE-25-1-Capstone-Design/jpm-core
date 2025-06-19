@@ -1,6 +1,6 @@
-package jpm.core.metadata;
+package service.metadata.Extractor;
 
-import jpm.entity.ProjectMetadata;
+import entity.ProjectMetadata;
 
 import java.nio.file.Path;
 

@@ -1,4 +1,4 @@
-package jpm.core;
+package apiAdaptor;
 
 import java.io.*;
 import java.nio.file.Files;

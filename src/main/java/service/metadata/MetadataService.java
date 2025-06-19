@@ -1,15 +1,15 @@
-package service;
+package service.metadata;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import jpm.entity.ProjectMetadata;
+import entity.ProjectMetadata;
 
 import java.io.File;
 import java.nio.file.Path;
-import jpm.util.DebugPrinter;
+import dev.DebugPrinter;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;

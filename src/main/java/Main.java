@@ -1,6 +1,4 @@
-package jpm;
-
-import service.CommandHandler;
+import service.jpmCommand.CommandHandler;
 
 public class Main {
     public static void main(String[] args) {

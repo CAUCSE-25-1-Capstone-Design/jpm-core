@@ -1,4 +1,4 @@
-package jpm.enums;
+package enums;
 
 public enum BuildToolType {
     MAVEN,

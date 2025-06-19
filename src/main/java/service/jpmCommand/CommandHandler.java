@@ -1,16 +1,17 @@
-package service;
+package service.jpmCommand;
 
 import dependencyManager.*;
-import jpm.core.BuildApiAdaptor;
-import jpm.core.GradleApiAdaptor;
-import jpm.core.ProjectDetector;
-import jpm.core.metadata.GradleMetadataExtractor;
-import jpm.core.metadata.MavenMetadataExtractor;
-import jpm.core.metadata.MetadataExtractor;
-import jpm.entity.ProjectMetadata;
-import jpm.enums.BuildToolType;
-import jpm.util.DebugPrinter;
-import repository.MavenCentralSearcher;
+import apiAdaptor.BuildApiAdaptor;
+import apiAdaptor.GradleApiAdaptor;
+import apiAdaptor.ProjectDetector;
+import service.metadata.Extractor.GradleMetadataExtractor;
+import service.metadata.Extractor.MavenMetadataExtractor;
+import service.metadata.Extractor.MetadataExtractor;
+import entity.ProjectMetadata;
+import enums.BuildToolType;
+import dev.DebugPrinter;
+import service.metadata.MetadataService;
+import service.packageCrawling.MavenCentralSearcher;
 
 import java.io.IOException;
 import java.nio.file.Paths;
