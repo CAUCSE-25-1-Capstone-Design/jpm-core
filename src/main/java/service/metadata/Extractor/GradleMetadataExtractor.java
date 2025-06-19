@@ -95,25 +95,6 @@ public class GradleMetadataExtractor implements MetadataExtractor {
         }
     }
 
-//    public Optional<String> extractMainClass(File projectDir) {
-//        File buildFile = new File(projectDir, "build.gradle");
-//        if (!buildFile.exists()) buildFile = new File(projectDir, "build.gradle.kts");
-//        if (!buildFile.exists()) return Optional.empty();
-//
-//        try {
-//            List<String> lines = Files.readAllLines(buildFile.toPath());
-//            for (String line : lines) {
-//                if (line.contains("mainClassName") || line.contains("mainClass")) {
-//                    Matcher m = Pattern.compile("mainClass(Name)?\\s*=\\s*[\"'](.+)[\"']").matcher(line);
-//                    if (m.find()) return Optional.of(m.group(2));
-//                }
-//            }
-//        } catch (IOException e) {
-//            e.printStackTrace();
-//        }
-//        return Optional.empty();
-//    }
-
     public String extractMainClass(File projectDir) {
         File buildFile = new File(projectDir, "build.gradle");
         if (!buildFile.exists()) buildFile = new File(projectDir, "build.gradle.kts");
