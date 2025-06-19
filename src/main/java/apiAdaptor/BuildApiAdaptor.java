@@ -1,6 +1,4 @@
-package jpm.core;
-
-import jpm.entity.ProjectMetadata;
+package apiAdaptor;
 
 import java.util.List;
 import java.util.Map;
@@ -52,7 +50,5 @@ public interface BuildApiAdaptor {
      * @return 설정 성공 여부
      */
     boolean setMainClass(String mainClass);
-
-    // 배포 (고려)
 
 }

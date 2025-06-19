@@ -1,0 +1,56 @@
+package service.packageCrawling;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.*;
+
+/**
+ * 2025-06-19 코드 정리 완료
+ */
+
+public class MavenCentralSearcher {
+
+    public String getLatestVersion(String coordinate) {
+        try {
+            String[] parts = coordinate.split(":");
+            if (parts.length != 2) return null;
+
+            String group = parts[0];
+            String artifact = parts[1];
+
+            // 전체 쿼리 문자열을 먼저 만들고 인코딩
+            String queryRaw = String.format("g:\"%s\" AND a:\"%s\"", group, artifact);
+            String encodedQuery = URLEncoder.encode(queryRaw, StandardCharsets.UTF_8.toString());
+
+            // URL에 인코딩된 쿼리 붙이기
+            String url = "https://search.maven.org/solrsearch/select?q=" + encodedQuery + "&rows=1&wt=json";
+
+            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("Accept", "application/json");
+
+            if (conn.getResponseCode() != 200) {
+                throw new IOException("HTTP error code: " + conn.getResponseCode());
+            }
+
+            BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder json = new StringBuilder();
+            String line;
+            while ((line = in.readLine()) != null) {
+                json.append(line);
+            }
+            in.close();
+
+            Pattern p = Pattern.compile("\"latestVersion\"\\s*:\\s*\"(.*?)\"");
+            Matcher m = p.matcher(json.toString());
+            if (m.find()) {
+                return m.group(1);
+            }
+
+        } catch (Exception e) {
+            System.err.println("Maven 버전 조회 실패: " + e.getMessage());
+        }
+        return null;
+    }
+}

@@ -1,4 +1,4 @@
-package jpm.util;
+package dev;
 
 public class DebugPrinter {
     public enum PrintLevel {

@@ -1,11 +1,9 @@
-package jpm;
-
-import service.CommandHandler;
+import service.jpmCommand.CommandHandler;
 
 public class Main {
     public static void main(String[] args) {
         if (args.length < 1) {
-            System.out.println("available command: install|update|list|delete");
+            System.out.println("invalid command. please input valid command(ex: install).");
             return;
         }
 

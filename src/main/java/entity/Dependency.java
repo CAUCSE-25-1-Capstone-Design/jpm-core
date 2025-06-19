@@ -1,4 +1,4 @@
-package jpm.entity;
+package entity;
 
 import lombok.*;
 

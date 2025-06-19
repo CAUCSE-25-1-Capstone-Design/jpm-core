@@ -1,6 +1,7 @@
 package jpm.core;
 
-import jpm.enums.BuildToolType;
+import apiAdaptor.ProjectDetector;
+import enums.BuildToolType;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
