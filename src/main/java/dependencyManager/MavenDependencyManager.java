@@ -42,7 +42,7 @@ public class MavenDependencyManager implements DependencyManagementApi {
             }
 
             // pom.xml 백업 생성
-            createBackup();
+//            createBackup();
 
             // pom.xml 읽기
             String pomContent = Files.readString(MAVEN_PATH);
@@ -256,22 +256,13 @@ public class MavenDependencyManager implements DependencyManagementApi {
 
             System.out.println("=== Current dependencies ===");
 
-            // dependency 패턴으로 모든 의존성 찾기
-            Pattern dependencyPattern = Pattern.compile(
-                    "<dependency>\\s*\\n\\s*<groupId>([^<]+)</groupId>\\s*\\n\\s*" +
-                            "<artifactId>([^<]+)</artifactId>\\s*\\n\\s*" +
-                            "<version>([^<]+)</version>\\s*\\n\\s*</dependency>",
-                    Pattern.DOTALL
-            );
-
-            Matcher matcher = dependencyPattern.matcher(block.content);
-            while (matcher.find()) {
-                String groupId = matcher.group(1);
-                String artifactId = matcher.group(2);
-                String version = matcher.group(3);
-                System.out.println(" - " + groupId + ":" + artifactId + ":" + version);
+            ProjectMetadata metadata = MetadataService.getInstance().getMetadata();
+            for(Dependency dependency : metadata.getDependencies()) {
+                System.out.println(" - " + dependency.getGroupId()+ ":" + dependency.getArtifactId()
+                        + (dependency.getVersion() != null
+                        ? ":" + dependency.getVersion()
+                        : ""));
             }
-
         } catch (IOException e) {
             DebugPrinter.print("pom.xml read error: " + e.getMessage());
         }
@@ -423,17 +414,11 @@ public class MavenDependencyManager implements DependencyManagementApi {
         String groupId = parts[0];
         String artifactId = parts[1];
 
-        return String.format("""
-                        %s<dependency>
-                        %s    <groupId>%s</groupId>
-                        %s    <artifactId>%s</artifactId>
-                        %s    <version>%s</version>
-                        %s</dependency>
-                        """,
-                indentation, indentation, groupId,
-                indentation, artifactId,
-                indentation, version,
-                indentation);
+        return indentation + "<dependency>" +
+                indentation + "    <groupId>" + groupId + "</groupId>" +
+                indentation + "    <artifactId>" + artifactId + "</artifactId>" +
+                indentation + "    <version>" + version + "</version>" +
+                indentation + "</dependency>";
     }
 
     /**
@@ -459,6 +444,18 @@ public class MavenDependencyManager implements DependencyManagementApi {
         }
 
         return "mvn";
+    }
+
+    private boolean resolve(String mvnCommand) {
+        try {
+            ProcessBuilder resolveBuilder = new ProcessBuilder(mvnCommand, "dependency:resolve");
+            Process resolveProcess = resolveBuilder.start();
+            return resolveProcess.waitFor() == 0;
+        } catch (Exception e) {
+            DebugPrinter.debug("Maven resolve failed: " + e.getMessage());
+            return false;
+        }
+        return true;
     }
 
     /**
