@@ -1,7 +1,5 @@
 package jpm.core;
 
-import service.MetadataService;
-
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,10 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.io.IOException;
+import java.util.stream.Stream;
+
+/**
+ * 2025-06-19 코드 정리 완료
+ */
 
 public class GradleApiAdaptor implements BuildApiAdaptor {
-
-    private MetadataService metadataService = MetadataService.getInstance();
 
     /**
      * 프로젝트 빌드 실행
@@ -153,7 +154,7 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
             StringBuilder commandBuilder = new StringBuilder();
             commandBuilder.append("cmd /c start ");
             commandBuilder.append(gradleCommand).append(" run");
-            if (mainClass != null && !mainClass.isEmpty()) {
+            if (!mainClass.isEmpty()) {
                 commandBuilder.append(" -PmainClass=").append(mainClass);
             }
 
@@ -308,122 +309,43 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
         }
     }
 
-//    public boolean setMainClass(String mainClass) {
-//        try {
-//            Path path = Paths.get("build.gradle");
-//            List<String> lines = Files.readAllLines(path);
-//            List<String> newLines = new ArrayList<>();
-//
-//            boolean hasApplicationPlugin = false;
-//            boolean inApplicationBlock = false;
-//            boolean mainClassSet = false;
-//
-//            for (int i = 0; i < lines.size(); i++) {
-//                String line = lines.get(i).trim();
-//
-//                // application 플러그인이 있는지 확인
-//                if (line.matches("id ['\"]application['\"]")) {
-//                    hasApplicationPlugin = true;
-//                }
-//
-//                // application 블록 감지 및 mainClass 교체
-//                if (line.startsWith("application {")) {
-//                    inApplicationBlock = true;
-//                    newLines.add(lines.get(i));
-//                    continue;
-//                }
-//
-//                if (inApplicationBlock) {
-//                    if (line.startsWith("mainClass")) {
-//                        // 기존 mainClass 줄 교체
-//                        newLines.add("    mainClass = '" + mainClass + "'");
-//                        mainClassSet = true;
-//
-//                        // 다음 줄 스킵 (기존 mainClass 줄)
-//                        while (++i < lines.size() && lines.get(i).trim().startsWith("mainClass")) {}
-//                        i--; // 루프가 i++ 되므로 한 줄 되돌리기
-//                        continue;
-//                    } else if (line.startsWith("}")) {
-//                        if (!mainClassSet) {
-//                            newLines.add("    mainClass = '" + mainClass + "'");
-//                            mainClassSet = true;
-//                        }
-//                        inApplicationBlock = false;
-//                    }
-//                }
-//
-//                newLines.add(lines.get(i));
-//            }
-//
-//            // application 플러그인 없으면 추가
-//            if (!hasApplicationPlugin) {
-//                int pluginIndex = -1;
-//                for (int i = 0; i < newLines.size(); i++) {
-//                    if (newLines.get(i).trim().startsWith("plugins {")) {
-//                        pluginIndex = i;
-//                        break;
-//                    }
-//                }
-//                if (pluginIndex != -1) {
-//                    newLines.add(pluginIndex + 1, "    id 'application'");
-//                } else {
-//                    newLines.add(0, "plugins { id 'application' }");
-//                }
-//            }
-//
-//            // application 블록이 없었으면 맨 끝에 추가
-//            if (!mainClassSet) {
-//                newLines.add("");
-//                newLines.add("application {");
-//                newLines.add("    mainClass = '" + mainClass + "'");
-//                newLines.add("}");
-//            }
-//
-//            // 파일 덮어쓰기
-//            Files.write(path, newLines);
-//            return true;
-//
-//        } catch (IOException e) {
-//            System.err.println("build.gradle processing error: " + e.getMessage());
-//        }
-//
-//        return false;
-//    }
-
     public boolean setMainClass(String mainClass) {
+
         try {
-            ////////////////// mainClass 파일 경로 탐색 로직 추가 시작
             String fileName = mainClass + ".java";
             Path searchRoot = Paths.get("src/main/java");
 
-            String finalMainClass = mainClass; // 기본값: HelloWorld
-
+            // 파일 경로 탐색 로직
             if (Files.exists(searchRoot)) {
                 try {
-                    Path found = Files.walk(searchRoot)
-                            .filter(Files::isRegularFile)
-                            .filter(path -> path.getFileName().toString().equals(fileName))
-                            .findFirst()
-                            .orElse(null);
+
+                    Path found;
+                    try(Stream<Path> stream = Files.walk(searchRoot)) {
+                        found = stream
+                                .filter(Files::isRegularFile)
+                                .filter(path -> path.getFileName().toString().equals(fileName))
+                                .findFirst()
+                                .orElse(null);
+                    }
 
                     if (found != null) {
                         Path relativePath = searchRoot.relativize(found);
-                        finalMainClass = relativePath.toString()
+                        mainClass = relativePath.toString()
                                 .replace(File.separatorChar, '.')
                                 .replaceAll("\\.java$", "");
                     } else {
-                        System.err.println("Set mainClass Error: " + fileName + " not found under src/main/java"); //////////////////
-                        return false; //////////////////
+                        System.err.println("Set mainClass Error: " + fileName + " not found under src/main/java");
+                        return false;
                     }
                 } catch (IOException e) {
                     System.err.println("File search error: " + e.getMessage());
-                    return false; //////////////////
+                    return false;
                 }
             } else {
-                System.err.println("Set mainClass Error: src/main/java directory not found."); //////////////////
-                return false; //////////////////
+                System.err.println("Set mainClass Error: src/main/java directory not found.");
+                return false;
             }
-            ////////////////// mainClass 파일 경로 탐색 로직 추가 끝
+
 
             Path path = Paths.get("build.gradle");
             List<String> lines = Files.readAllLines(path);
@@ -450,14 +372,14 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
 
                 if (inApplicationBlock) {
                     if (line.startsWith("mainClass")) {
-                        newLines.add("    mainClass = '" + finalMainClass + "'"); //////////////////
+                        newLines.add("    mainClass = '" + mainClass + "'");
                         mainClassSet = true;
                         while (++i < lines.size() && lines.get(i).trim().startsWith("mainClass")) {}
                         i--;
                         continue;
                     } else if (line.startsWith("}")) {
                         if (!mainClassSet) {
-                            newLines.add("    mainClass = '" + finalMainClass + "'"); //////////////////
+                            newLines.add("    mainClass = '" + mainClass + "'");
                             mainClassSet = true;
                         }
                         inApplicationBlock = false;
@@ -485,7 +407,7 @@ public class GradleApiAdaptor implements BuildApiAdaptor {
             if (!mainClassSet) {
                 newLines.add("");
                 newLines.add("application {");
-                newLines.add("    mainClass = '" + finalMainClass + "'"); //////////////////
+                newLines.add("    mainClass = '" + mainClass + "'");
                 newLines.add("}");
             }
 
