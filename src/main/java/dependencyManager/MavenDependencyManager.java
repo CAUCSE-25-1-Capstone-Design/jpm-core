@@ -455,7 +455,6 @@ public class MavenDependencyManager implements DependencyManagementApi {
             DebugPrinter.debug("Maven resolve failed: " + e.getMessage());
             return false;
         }
-        return true;
     }
 
     /**
