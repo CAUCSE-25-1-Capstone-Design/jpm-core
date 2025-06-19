@@ -1,9 +1,10 @@
 package service.jpmCommand;
 
+import apiAdaptor.MavenApiAdaptor;
 import dependencyManager.*;
 import apiAdaptor.BuildApiAdaptor;
 import apiAdaptor.GradleApiAdaptor;
-import apiAdaptor.ProjectDetector;
+import service.projectDetect.ProjectDetector;
 import service.metadata.Extractor.GradleMetadataExtractor;
 import service.metadata.Extractor.MavenMetadataExtractor;
 import service.metadata.Extractor.MetadataExtractor;
@@ -23,9 +24,8 @@ import static java.lang.System.exit;
 public class CommandHandler {
     private DependencyManagementApi dependencyManager;
     private BuildApiAdaptor buildApiAdaptor;
-    private MetadataExtractor metadataExtractor;
-    private MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
-    private MetadataService metadataService = MetadataService.getInstance();
+    private final MavenCentralSearcher mavenCentralSearcher = new MavenCentralSearcher();
+    private final MetadataService metadataService = MetadataService.getInstance();
     private boolean isInitiated = false;
 
     public CommandHandler() {
@@ -34,7 +34,6 @@ public class CommandHandler {
             metadataService.loadMetadata();
             isInitiated = true;
             ProjectMetadata metadata = metadataService.getMetadata();
-            this.metadataExtractor = resolveMetadataExtractor(metadata);
             this.dependencyManager = resolveDependencyManager(metadata);
             this.buildApiAdaptor = resolveBuildApiAdaptor(metadata);
         } catch (IOException e) {
@@ -43,10 +42,6 @@ public class CommandHandler {
             DebugPrinter.print("Unexpected exception: " + e);
             DebugPrinter.debug(Arrays.toString(e.getStackTrace()));
         }
-    }
-
-    private MetadataExtractor resolveMetadataExtractor(ProjectMetadata metadata) {
-        return resolveMetadataExtractor(metadata.getBuildToolType());
     }
 
     private MetadataExtractor resolveMetadataExtractor(BuildToolType buildToolType) {
@@ -65,7 +60,7 @@ public class CommandHandler {
 
         return switch (buildToolType) {
             case GRADLE -> new GradleDependencyManager();
-            // case MAVEN -> new MavenDependencyManager();
+            case MAVEN -> new MavenDependencyManager();
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }
@@ -78,7 +73,7 @@ public class CommandHandler {
 
         return switch (buildToolType) {
             case GRADLE -> new GradleApiAdaptor();
-            // case MAVEN -> new MavenApiAdaptor();
+            case MAVEN -> new MavenApiAdaptor();
             default -> throw new IllegalArgumentException("Unsupported build tool: " + buildToolType);
         };
     }

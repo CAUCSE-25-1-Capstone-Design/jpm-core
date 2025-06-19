@@ -1,6 +1,6 @@
 package jpm.core;
 
-import apiAdaptor.ProjectDetector;
+import service.projectDetect.ProjectDetector;
 import enums.BuildToolType;
 import org.junit.jupiter.api.Test;
 
