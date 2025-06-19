@@ -5,6 +5,9 @@ import java.nio.file.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * todo: ApiAdaptor 테스트 진행
+ */
 public class MavenApiAdaptor implements BuildApiAdaptor {
 
     public boolean build(Map<String, String> options) {
