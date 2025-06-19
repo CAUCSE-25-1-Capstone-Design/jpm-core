@@ -33,7 +33,7 @@ application {
 
 jar {
     manifest {
-        attributes 'Main-Class': 'jpm.Main'
+        attributes 'Main-Class': 'Main'
     }
 
     // 실행 가능한 fat JAR 생성

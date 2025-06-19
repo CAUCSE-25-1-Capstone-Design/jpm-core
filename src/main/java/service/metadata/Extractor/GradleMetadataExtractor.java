@@ -95,23 +95,45 @@ public class GradleMetadataExtractor implements MetadataExtractor {
         }
     }
 
-    public Optional<String> extractMainClass(File projectDir) {
+    public String extractMainClass(File projectDir) {
         File buildFile = new File(projectDir, "build.gradle");
         if (!buildFile.exists()) buildFile = new File(projectDir, "build.gradle.kts");
-        if (!buildFile.exists()) return Optional.empty();
 
-        try {
-            List<String> lines = Files.readAllLines(buildFile.toPath());
-            for (String line : lines) {
-                if (line.contains("mainClassName") || line.contains("mainClass")) {
-                    Matcher m = Pattern.compile("mainClass(Name)?\\s*=\\s*[\"'](.+)[\"']").matcher(line);
-                    if (m.find()) return Optional.of(m.group(2));
+        if (buildFile.exists()) {
+            try {
+                List<String> lines = Files.readAllLines(buildFile.toPath());
+                for (String line : lines) {
+                    if (line.contains("mainClassName") || line.contains("mainClass")) {
+                        Matcher m = Pattern.compile("mainClass(Name)?\\s*=\\s*[\"'](.+)[\"']").matcher(line);
+                        if (m.find()) return m.group(2);
+                    }
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+
+        // build.gradle 파일이 없거나 mainClass 설정이 없을 경우 → 소스코드 탐색
+        Path srcPath = projectDir.toPath().resolve("src/main/java");
+        if (!Files.exists(srcPath)) return "Optional.empty";
+
+        try (Stream<Path> stream = Files.walk(srcPath)) {
+            for (Path javaFile : (Iterable<Path>) stream.filter(p -> p.toString().endsWith(".java"))::iterator) {
+                List<String> lines = Files.readAllLines(javaFile);
+                for (String line : lines) {
+                    if (line.contains("public static void main(String[] args)")) {
+                        Path relative = srcPath.relativize(javaFile);
+                        return relative.toString()
+                                .replace(File.separatorChar, '.')
+                                .replaceAll("\\.java$", "");
+                    }
                 }
             }
         } catch (IOException e) {
             e.printStackTrace();
         }
-        return Optional.empty();
+
+        return "Optional.empty";
     }
 
     @Override

@@ -161,6 +161,9 @@ public class CommandHandler {
             DebugPrinter.print("- exception while saving metadata: " + e.getMessage());
             DebugPrinter.debug(Arrays.toString(e.getStackTrace()));
         }
+
+        buildApiAdaptor = resolveBuildApiAdaptor(metadata);
+        set(new String[] {"--main " + metadataService.getMetadata().getMainClass()});
     }
 
     public void install(String pkg) {
@@ -234,6 +237,7 @@ public class CommandHandler {
 
     public void run(String[] args) {
         boolean runSuccess;
+
         if(args != null) {
             runSuccess = buildApiAdaptor.run(metadataService.getMetadata().getMainClass(), Arrays.asList(args));
         }
