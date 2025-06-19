@@ -1,4 +1,4 @@
-package apiAdaptor;
+package service.projectDetect;
 
 
 import enums.BuildToolType;

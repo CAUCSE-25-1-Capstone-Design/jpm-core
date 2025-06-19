@@ -3,7 +3,7 @@ package service.jpmCommand;
 import dependencyManager.*;
 import apiAdaptor.BuildApiAdaptor;
 import apiAdaptor.GradleApiAdaptor;
-import apiAdaptor.ProjectDetector;
+import service.projectDetect.ProjectDetector;
 import service.metadata.Extractor.GradleMetadataExtractor;
 import service.metadata.Extractor.MavenMetadataExtractor;
 import service.metadata.Extractor.MetadataExtractor;
